@@ -129,26 +129,25 @@ def test_page_is_shown_while_validating_then_updates_itself(
     expectDownloads(page, enabled=True)
 
 
-def clickWaitingDownload(page: Page) -> None:
-    """Click Download xBRL-JSON while validation is held. The click schedules the link's
-    navigation, which can't finish until validation does, so don't wait for it."""
-    page.get_by_role("link", name="Download xBRL-JSON").click(no_wait_after=True)
-
-
-def test_download_waits_for_validation(page: Page, uploadAndConvert, arelle):
+def test_downloads_are_disabled_until_validated(
+    page: Page, uploadAndConvert, arelle, expectDownloads
+):
     arelle.gate.clear()
     uploadAndConvert(page)
 
-    with page.expect_download(timeout=SETTLE_TIMEOUT_MS) as info:
-        clickWaitingDownload(page)
-        expect(page.locator("#loadingSpinner")).to_be_visible()
-        arelle.gate.set()
+    expect(page.get_by_text("once it has been validated")).to_be_visible()
+    expectDownloads(page, enabled=False)
+    arelle.gate.set()
 
+    expectSettled(page)
+    expect(page.get_by_text("once it has been validated")).to_be_hidden()
+    expectDownloads(page, enabled=True)
+    with page.expect_download(timeout=5_000) as info:
+        page.get_by_role("link", name="Download xBRL-JSON").click()
     assert info.value.suggested_filename.endswith(".json")
-    expect(page.locator("#loadingSpinner")).to_be_hidden()
 
 
-def test_validation_errors_cancel_a_waiting_download(
+def test_downloads_stay_disabled_when_validation_fails(
     page: Page, uploadAndConvert, arelle, expectDownloads
 ):
     arelle.gate.clear()
@@ -157,18 +156,38 @@ def test_validation_errors_cancel_a_waiting_download(
     page.on("download", lambda download: downloads.append(download))
     uploadAndConvert(page)
 
-    clickWaitingDownload(page)
-    expect(page.locator("#loadingSpinner")).to_be_visible()
+    expectDownloads(page, enabled=False)
+    page.get_by_role("link", name="Download xBRL-JSON").click(force=True)
     arelle.gate.set()
 
-    expect(page.locator("#errorModal")).to_be_visible(timeout=SETTLE_TIMEOUT_MS)
-    expect(page.locator("#errorMessage")).to_contain_text("Validation found errors")
-    expect(page.locator("#loadingSpinner")).to_be_hidden()
     expectSettled(page)
     expect(page.get_by_text(INVALID)).to_be_visible()
     expect(page.get_by_text(FAKE_ERROR)).to_be_visible()
     expectDownloads(page, enabled=False)
+    expect(page.locator("#errorModal")).to_be_hidden()
     assert downloads == []
+
+
+@pytest.mark.parametrize("packageError", [False, True])
+def test_my_conversions_updates_its_downloads(
+    page: Page, uploadAndConvert, arelle, expectDownloads, packageError: bool
+):
+    """Only the upload can be had until validation has finished; then the
+    report too, unless validation found errors."""
+    arelle.gate.clear()
+    arelle.packageError = packageError
+    uploadAndConvert(page)
+    page.get_by_role("link", name="My Conversions").click()
+    row = page.locator("tbody tr")
+
+    expect(row).to_have_attribute("data-state", "pending")
+    expectDownloads(row, enabled=False)
+    expectDownloads(row, enabled=True, names=["Download Excel"])
+    arelle.gate.set()
+
+    expect(row).to_have_attribute("data-state", "complete", timeout=SETTLE_TIMEOUT_MS)
+    expectDownloads(row, enabled=not packageError)
+    expectDownloads(row, enabled=True, names=["Download Excel"])
 
 
 def test_viewer_built_in_the_background_downloads_at_once(
