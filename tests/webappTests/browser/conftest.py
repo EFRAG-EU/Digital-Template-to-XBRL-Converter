@@ -19,10 +19,10 @@ from werkzeug.serving import make_server
 from mireport import template_versions
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Iterable, Iterator
 
     from flask import Flask
-    from playwright.sync_api import Browser, FilePayload, Page
+    from playwright.sync_api import Browser, FilePayload, Locator, Page
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -126,9 +126,14 @@ def uploadAndConvert() -> Callable[..., None]:
     return _uploadAndConvert
 
 
-def _expectDownloads(page: Page, *, enabled: bool) -> None:
-    for name in DOWNLOAD_BUTTONS:
-        link = expect(page.get_by_role("link", name=name))
+def _expectDownloads(
+    where: Page | Locator,
+    *,
+    enabled: bool,
+    names: Iterable[str] = DOWNLOAD_BUTTONS,
+) -> None:
+    for name in names:
+        link = expect(where.get_by_role("link", name=name))
         if enabled:
             link.not_to_have_attribute("aria-disabled", "true")
         else:
@@ -137,8 +142,9 @@ def _expectDownloads(page: Page, *, enabled: bool) -> None:
 
 @pytest.fixture(scope="session")
 def expectDownloads() -> Callable[..., None]:
-    """``expectDownloads(page, enabled=...)``: every download button is enabled,
-    or every one is disabled."""
+    """``expectDownloads(where, enabled=..., names=report downloads)``: every
+    one of the named download buttons on the page, or in a row of it, is
+    enabled, or every one is disabled."""
     return _expectDownloads
 
 
