@@ -17,9 +17,9 @@ from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 from babel import Locale
-from lxml import etree
 from markupsafe import Markup
 
 from mireport.conversionresults import ConversionResultsBuilder, MessageType, Severity
@@ -416,8 +416,8 @@ class XbrlJsonProcessor:
         """A text block's value is XHTML. It is emitted as markup, not escaped text, so it must be
         well-formed: a broken fragment would make the whole report unreadable."""
         try:
-            etree.fromstring(f"<div xmlns='{XHTML_NS}'>{text}</div>")
-        except etree.XMLSyntaxError as e:
+            ElementTree.fromstring(f"<div xmlns='{XHTML_NS}'>{text}</div>")
+        except ElementTree.ParseError as e:
             raise FactProblem(
                 INVALID_JSON_STRUCTURE, f"Text is not well-formed XHTML: {e}"
             ) from e
