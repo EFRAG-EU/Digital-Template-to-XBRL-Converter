@@ -573,9 +573,10 @@ class TestEditableSuffix:
             # Long form "tag-N-ghash" is reduced to just the hash.
             ("version/1.3.0-22-g4c86c9f", "+git.4c86c9f"),
             ("version/1.3.0-22-g4c86c9f.dirty", "+git.4c86c9f.dirty"),
-            # Sitting exactly on a tag: the whole tag is used, sanitised.
-            ("version/1.3.0", "+git.version-1.3.0"),
-            ("1.3.0", "+git.1.3.0"),
+            # Sitting exactly on a tag: just a hint that this is editable.
+            ("version/1.3.0-0-g4c86c9f", "+e"),
+            ("version/1.3.0-0-g4c86c9f.dirty", "+e.dirty"),
+            ("1.3.0-0-g4c86c9f", "+e"),
             # No tags reachable, so --always gives a bare hash.
             ("4c86c9f", "+git.4c86c9f"),
             ("4c86c9f.dirty", "+git.4c86c9f.dirty"),
@@ -597,7 +598,7 @@ class TestEditableSuffix:
         "git_output",
         [
             "version/1.3.0-22-g4c86c9f.dirty",
-            "version/1.3.0",
+            "version/1.3.0-0-g4c86c9f.dirty",
             "release/v1.0_rc1",
             "feature/oh~no",
             "4c86c9f",

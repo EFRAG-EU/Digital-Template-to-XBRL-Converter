@@ -231,13 +231,18 @@ def _editable_suffix() -> str:
                 "describe",
                 "--tags",
                 "--always",
+                "--long",
                 "--dirty=.dirty",
             ]
         )
         output = result.stdout.strip()
-        # Long form "tag-N-ghash[.dirty]" → extract just hash[.dirty]
-        if m := re.match(r"^.+-\d+-g([0-9a-f]+)(\.dirty)?$", output):
-            output = m.group(1) + (m.group(2) or "")
+        # Long form "tag-N-ghash[.dirty]" → extract just hash[.dirty], or just
+        # "e" when sitting on the tag itself (N == 0) as the version says it all.
+        if m := re.match(r"^.+-(\d+)-g([0-9a-f]+)(\.dirty)?$", output):
+            dirty = m.group(3) or ""
+            if m.group(1) == "0":
+                return f"+e{dirty}"
+            output = m.group(2) + dirty
         return f"+git.{_BUILD_METADATA_SAFE_RE.sub('-', output)}"
     except (
         PackageNotFoundError,  # we are not installed at all
