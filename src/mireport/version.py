@@ -190,6 +190,7 @@ class VersionHolder:
 
 @cache
 def _editable_suffix() -> str:
+    suffix = ""
     try:
         dist = Distribution.from_name(_PACKAGE_NAME)
         if not (raw := dist.read_text("direct_url.json")):
@@ -212,6 +213,8 @@ def _editable_suffix() -> str:
         url = data.get("url")
         if not (isinstance(url, str) and url.startswith("file://")):
             return ""
+        # Editable from here on, so even if git fails the version says so.
+        suffix = "+e"
 
         source_dir = Path(url2pathname(urlparse(url).path))
         _git = partial(
@@ -241,9 +244,9 @@ def _editable_suffix() -> str:
         if m := re.match(r"^.+-(\d+)-g([0-9a-f]+)(\.dirty)?$", output):
             dirty = m.group(3) or ""
             if m.group(1) == "0":
-                return f"+e{dirty}"
+                return f"{suffix}{dirty}"
             output = m.group(2) + dirty
-        return f"+git.{_BUILD_METADATA_SAFE_RE.sub('-', output)}"
+        return f"{suffix}.git.{_BUILD_METADATA_SAFE_RE.sub('-', output)}"
     except (
         PackageNotFoundError,  # we are not installed at all
         ValueError,  # bad JSON, non-UTF-8 direct_url.json, NUL in path
@@ -251,10 +254,11 @@ def _editable_suffix() -> str:
         subprocess.SubprocessError,  # git returned non-zero or timed out
     ):
         L.warning(
-            "Failed to determine editable version suffix, falling back to no suffix",
+            "Failed to determine editable version suffix, falling back to %r",
+            suffix,
             exc_info=True,
         )
-    return ""
+    return suffix
 
 
 try:
