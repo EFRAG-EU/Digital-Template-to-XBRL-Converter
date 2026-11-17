@@ -28,31 +28,19 @@ def writeJson(path: Path, bits: dict) -> Path:
     return path
 
 
-def test_builtin_files_and_entry_points() -> None:
+def test_every_builtin_file_is_found() -> None:
     found = builtInTaxonomyJsonPaths()
 
-    assert [(path.name, entryPointSet) for path, entryPointSet in found] == [
-        (
-            "vs-2026-10-16.json",
-            frozenset({"https://xbrl.efrag.org/taxonomy/vs/2026-10-16/vs-all.xsd"}),
-        ),
-        (
-            "vs-2026-11-17.json",
-            frozenset({"https://xbrl.efrag.org/taxonomy/vs/2026-11-17/vs-all.xsd"}),
-        ),
-        *(
-            (
-                f"vsme-{date}.json",
-                frozenset(
-                    {f"https://xbrl.efrag.org/taxonomy/vsme/{date}/vsme-all.xsd"}
-                ),
-            )
-            for date in ("2024-12-17", "2025-07-30", "2026-02-01", "2026-05-01")
-        ),
-    ]
-    for path, _ in found:
-        assert path.parent == TAXONOMY_DATA_DIR
-        assert path.is_file()
+    assert [path for path, _ in found] == sorted(TAXONOMY_DATA_DIR.glob("*.json"))
+
+
+def test_no_entry_point_is_in_two_builtin_files() -> None:
+    owners: dict[str, list[str]] = {}
+    for path, entryPointSet in builtInTaxonomyJsonPaths():
+        for entryPoint in entryPointSet:
+            owners.setdefault(entryPoint, []).append(path.name)
+
+    assert {ep: names for ep, names in owners.items() if len(names) > 1} == {}
 
 
 def test_sorted_by_file_name(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

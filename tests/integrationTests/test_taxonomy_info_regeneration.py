@@ -18,14 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 TAXONOMY_DATA_DIR = REPO_ROOT / "src" / "mireport" / "data" / "taxonomies"
 PACKAGES_DIR = REPO_ROOT.parent / "webapp_taxonomies"
 
-TEST_CASES = [
-    "vsme-2024-12-17.json",
-    "vsme-2025-07-30.json",
-    "vsme-2026-02-01.json",
-    "vsme-2026-05-01.json",
-    "vs-2026-10-16.json",
-    "vs-2026-11-17.json",
-]
+TEST_CASES = sorted(p.name for p in TAXONOMY_DATA_DIR.glob("*.json"))
 
 
 @pytest.mark.slow
