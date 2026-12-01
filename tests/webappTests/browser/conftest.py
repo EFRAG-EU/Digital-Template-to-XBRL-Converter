@@ -100,11 +100,13 @@ def _uploadAndConvert(page: Page, workbook: Path | FilePayload = SAMPLE_XLSX) ->
     page.goto("/")
     page.set_input_files("#file", workbook)
     page.check("#terms")
-    # The click waits for the navigation, which is the whole conversion.
     page.get_by_role("button", name="Upload & Convert Digital Template").click(
+        no_wait_after=True
+    )
+    # The results page comes back once the whole conversion is done.
+    page.get_by_role("heading", name="Conversion Results").wait_for(
         timeout=CONVERSION_TIMEOUT_MS
     )
-    page.get_by_role("heading", name="Conversion Results").wait_for()
 
 
 @pytest.fixture(scope="session")
