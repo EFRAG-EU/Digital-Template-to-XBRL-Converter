@@ -38,9 +38,7 @@ def test_builtin_files_and_entry_points() -> None:
         ),
         (
             "vs-2026-11-17.json",
-            frozenset(
-                {"https://xbrl.efrag.org/taxonomy/vs/2026-11-17/vs-all.xsd"}
-            ),
+            frozenset({"https://xbrl.efrag.org/taxonomy/vs/2026-11-17/vs-all.xsd"}),
         ),
         *(
             (
