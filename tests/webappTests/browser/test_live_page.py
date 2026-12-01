@@ -9,9 +9,9 @@ import re
 import threading
 
 import pytest
-from cachelib.file import FileSystemCache
 from playwright.sync_api import Page, expect
 from tests.unitTests.arelle_results import cleanValidation
+from tests.webappTests.conftest import _test_config
 
 from digital_converter_webapp import create_app
 from digital_converter_webapp.app_setup import ResultsLayout
@@ -20,7 +20,6 @@ from mireport.arelle.support import ArelleProcessingResult
 from mireport.conversionresults import Message, MessageType, Severity
 from mireport.filesupport import FilelikeAndFileName
 
-DOWNLOAD_BUTTONS = ("Download viewer", "Download XBRL Report", "Download xBRL-JSON")
 VALIDATING = "Validating the generated XBRL report"
 VALID = "The generated XBRL report is valid according to the technical XBRL"
 INVALID = "The generated XBRL report has validation ERRORS"
@@ -84,14 +83,11 @@ def backgroundUrl(request, serve, tmp_path_factory) -> str:
     results layout."""
     return serve(
         create_app(
-            {
-                "TESTING": True,
-                "SESSION_CACHELIB": FileSystemCache(
-                    str(tmp_path_factory.mktemp("live-sessions"))
-                ),
-                "SECRET_KEY": "test-secret",
-                "RESULTS_LAYOUT": request.param,
-            }
+            _test_config(
+                tmp_path_factory.mktemp("live-sessions"),
+                RUN_STEPS_INLINE=False,
+                RESULTS_LAYOUT=request.param,
+            )
         )
     )
 
@@ -115,7 +111,7 @@ def expectSettled(page: Page) -> None:
 
 
 def test_page_is_shown_while_validating_then_updates_itself(
-    page: Page, uploadAndConvert, arelle
+    page: Page, uploadAndConvert, arelle, expectDownloads
 ):
     arelle.gate.clear()
     uploadAndConvert(page)
@@ -130,10 +126,13 @@ def test_page_is_shown_while_validating_then_updates_itself(
     expectSettled(page)
     expect(page.get_by_text(VALID)).to_be_visible()
     expect(page.get_by_text(VALIDATING)).to_be_hidden()
-    for name in DOWNLOAD_BUTTONS:
-        expect(page.get_by_role("link", name=name)).not_to_have_attribute(
-            "aria-disabled", "true"
-        )
+    expectDownloads(page, enabled=True)
+
+
+def clickWaitingDownload(page: Page) -> None:
+    """Click Download xBRL-JSON while validation is held. The click schedules the link's
+    navigation, which can't finish until validation does, so don't wait for it."""
+    page.get_by_role("link", name="Download xBRL-JSON").click(no_wait_after=True)
 
 
 def test_download_waits_for_validation(page: Page, uploadAndConvert, arelle):
@@ -141,7 +140,7 @@ def test_download_waits_for_validation(page: Page, uploadAndConvert, arelle):
     uploadAndConvert(page)
 
     with page.expect_download(timeout=SETTLE_TIMEOUT_MS) as info:
-        page.get_by_role("link", name="Download xBRL-JSON").click()
+        clickWaitingDownload(page)
         expect(page.locator("#loadingSpinner")).to_be_visible()
         arelle.gate.set()
 
@@ -150,7 +149,7 @@ def test_download_waits_for_validation(page: Page, uploadAndConvert, arelle):
 
 
 def test_validation_errors_cancel_a_waiting_download(
-    page: Page, uploadAndConvert, arelle
+    page: Page, uploadAndConvert, arelle, expectDownloads
 ):
     arelle.gate.clear()
     arelle.packageError = True
@@ -158,7 +157,7 @@ def test_validation_errors_cancel_a_waiting_download(
     page.on("download", lambda download: downloads.append(download))
     uploadAndConvert(page)
 
-    page.get_by_role("link", name="Download xBRL-JSON").click()
+    clickWaitingDownload(page)
     expect(page.locator("#loadingSpinner")).to_be_visible()
     arelle.gate.set()
 
@@ -168,10 +167,7 @@ def test_validation_errors_cancel_a_waiting_download(
     expectSettled(page)
     expect(page.get_by_text(INVALID)).to_be_visible()
     expect(page.get_by_text(FAKE_ERROR)).to_be_visible()
-    for name in DOWNLOAD_BUTTONS:
-        expect(page.get_by_role("link", name=name)).to_have_attribute(
-            "aria-disabled", "true"
-        )
+    expectDownloads(page, enabled=False)
     assert downloads == []
 
 

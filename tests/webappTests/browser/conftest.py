@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from playwright.sync_api import Browser, FilePayload, Page
 
 try:
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import expect, sync_playwright
 except ImportError:
     collect_ignore_glob = ["test_*.py"]
 else:
@@ -41,6 +41,7 @@ SAMPLE_XLSX = (
 
 # Conversion runs inside the results page request, Arelle and all.
 CONVERSION_TIMEOUT_MS = 60_000
+DOWNLOAD_BUTTONS = ("Download viewer", "Download XBRL Report", "Download xBRL-JSON")
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -49,9 +50,10 @@ def pytest_collection_modifyitems(
 ) -> None:
     """The browser tests run only on their own (``pytest tests/webappTests/browser``,
     a CI job of its own): beside other tests, whose conversions fight for the CPU,
-    their clicks time out, so they are deselected. On their own, all on one xdist
-    worker: one Chromium, one server and Arelle loaded once. First, so the marks
-    are there when xdist reads them."""
+    their clicks time out, so they are deselected. On their own, each server (a
+    module's, or a results layout's) gets an xdist worker, so they run side by
+    side while the tests on each share one Chromium, server and Arelle. First,
+    so the marks are there when xdist reads them."""
     browserDir = Path(__file__).parent
     browser = [item for item in items if browserDir in item.path.parents]
     if len(browser) < len(items):
@@ -59,7 +61,11 @@ def pytest_collection_modifyitems(
         items[:] = [item for item in items if browserDir not in item.path.parents]
         return
     for item in browser:
-        item.add_marker(pytest.mark.xdist_group("browser"))
+        callspec = getattr(item, "callspec", None)
+        # test_live_page's server, one per results layout, is a group of its own.
+        layout = callspec.params.get("backgroundUrl") if callspec else None
+        group = f"browser-{item.path.stem}" + (f"-{layout}" if layout else "")
+        item.add_marker(pytest.mark.xdist_group(group))
 
 
 @pytest.fixture(scope="session")
@@ -100,11 +106,13 @@ def _uploadAndConvert(page: Page, workbook: Path | FilePayload = SAMPLE_XLSX) ->
     page.goto("/")
     page.set_input_files("#file", workbook)
     page.check("#terms")
-    # The click waits for the navigation, which is the whole conversion.
     page.get_by_role("button", name="Upload & Convert Digital Template").click(
+        no_wait_after=True
+    )
+    # The results page comes back once the whole conversion is done.
+    page.get_by_role("heading", name="Conversion Results").wait_for(
         timeout=CONVERSION_TIMEOUT_MS
     )
-    page.get_by_role("heading", name="Conversion Results").wait_for()
 
 
 @pytest.fixture(scope="session")
@@ -113,6 +121,22 @@ def uploadAndConvert() -> Callable[..., None]:
     wait for the results page. ``workbook`` is a path or a Playwright file
     payload."""
     return _uploadAndConvert
+
+
+def _expectDownloads(page: Page, *, enabled: bool) -> None:
+    for name in DOWNLOAD_BUTTONS:
+        link = expect(page.get_by_role("link", name=name))
+        if enabled:
+            link.not_to_have_attribute("aria-disabled", "true")
+        else:
+            link.to_have_attribute("aria-disabled", "true")
+
+
+@pytest.fixture(scope="session")
+def expectDownloads() -> Callable[..., None]:
+    """``expectDownloads(page, enabled=...)``: every download button is enabled,
+    or every one is disabled."""
+    return _expectDownloads
 
 
 @pytest.fixture(scope="module")
