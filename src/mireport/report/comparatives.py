@@ -3,9 +3,10 @@ them in a table, become this report's prior period.
 
 Last year's report is read as a whole report on its own (see mireport.comparatives), so nothing has
 to guess which of a file's periods is the prior one: it is the duration that ends where this
-report's own period starts. Only the Report model is used here, so where last year's report came
-from does not matter; the facts taken from one on another version of this report's taxonomy
-are matched to it by name (alignToTaxonomy).
+report's own period starts, or else its own period if that ends on the same day of an earlier
+year (a report need not be made every period, but the two must line up). Only the Report model is
+used here, so where last year's report came from does not matter; the facts taken from one on
+another version of this report's taxonomy are matched to it by name (alignToTaxonomy).
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from enum import StrEnum
 
 from mireport.conversionresults import ConversionResultsBuilder, MessageType, Severity
@@ -37,6 +39,7 @@ class SkipReason(StrEnum):
     NOT_COMPARABLE = "neither a number nor a boolean, nor in a table row with one"
     NIL = "nil"
     NOTHING_THIS_YEAR = "nothing in this report's own period to compare it with"
+    UNCHANGED = "a boolean outside a table, the same as this report's"
     ALREADY_REPORTED = "already in this report"
     CONFLICT = "different from this report"
     INVALID = "could not be added"
@@ -70,6 +73,13 @@ _SKIP_MESSAGES: Mapping[SkipReason, tuple[Severity, str]] = {
             "compare them with."
         ),
     ),
+    SkipReason.UNCHANGED: (
+        Severity.INFO,
+        (
+            "{count} booleans in {fileName} left out: not in a table, and the same as this "
+            "report's."
+        ),
+    ),
     SkipReason.CONFLICT: (
         Severity.WARNING,
         "{count} facts in {fileName} differ from the same facts in this report; this report's are kept.",
@@ -96,12 +106,14 @@ def mergePriorReport(
     """Add ``prior``'s numbers and booleans for the year before ``report``'s as its prior period.
 
     ``report``'s own period is its default duration; it must not have comparatives already.
-    From ``prior`` the one duration that ends where that starts is taken, at any length, with the
+    From ``prior`` the one duration that ends where that starts is taken, at any length, or else
+    ``prior``'s own period if it ends on that day of an earlier year (a gap is noted), with the
     instants at its start and end; facts in its other periods are left out. Only non-nil numbers
     and booleans are taken, and any other fact in a table row with one taken (the same
     presentation group and dimensions, so the row is drawn for the prior period anyway), without
     footnotes, and only where ``report`` has its own period's fact for the same concept and
-    dimensions to compare them with; a fact ``report`` already has is skipped: this report wins.
+    dimensions to compare them with; a boolean outside a table only where it differs from that
+    one. A fact ``report`` already has is skipped: this report wins.
     From ``prior`` on another version of ``report``'s taxonomy, those facts are matched to it by
     name (alignToTaxonomy). Raises InlineReportException, before changing ``report``, when the two
     cannot be merged.
@@ -126,6 +138,14 @@ def mergePriorReport(
         _subject(f)
         for f in report.facts
         if f.period.reportPeriod == report.defaultReportPeriod
+    }
+    # Its own booleans outside tables: a prior one with the same value is no news.
+    unchanged = {
+        (f.concept, f.value)
+        for f in report.facts
+        if f.concept.isBoolean
+        and not _dimensions(f)
+        and f.period.reportPeriod == report.defaultReportPeriod
     }
     dropped: Counter[ReportPeriod] = Counter()
     skipped: Counter[SkipReason] = Counter()
@@ -165,6 +185,9 @@ def mergePriorReport(
         if _subject(built) not in thisYears:
             skipped[SkipReason.NOTHING_THIS_YEAR] += 1
             continue
+        if not _dimensions(built) and (built.concept, built.value) in unchanged:
+            skipped[SkipReason.UNCHANGED] += 1
+            continue
         if same := existing.get(built.duplicateKey):
             inconsistent = any(
                 duplicateClass(s, built) is DuplicateClass.INCONSISTENT for s in same
@@ -191,6 +214,13 @@ def mergePriorReport(
         Severity.INFO,
         MessageType.Conversion,
     )
+    if lined.end != current.start:
+        results.addMessage(
+            f"The prior period, {_days(lined)}, ends before this report's {_days(current)} "
+            f"starts: {_days(DurationPeriodHolder(lined.end, current.start))} lies between them.",
+            Severity.INFO,
+            MessageType.Conversion,
+        )
     if dropped:
         periods = ", ".join(
             f"{_days(p.duration)} ({count} facts)" for p, count in dropped.items()
@@ -315,9 +345,11 @@ def _overlapsOrPrecedes(
 
 
 def _linedUpDuration(report: Report, prior: Report) -> DurationPeriodHolder:
-    """The one duration of ``prior`` that ends exactly where ``report``'s own period starts. When
-    there is none, and ``prior``'s own period is ``report``'s or comes after it, the two reports
-    were most likely given the wrong way round, or one twice, and the error says so."""
+    """The one duration of ``prior`` that ends exactly where ``report``'s own period starts, or
+    else ``prior``'s own period if it ends on that day of an earlier year: a report need not be
+    made every period, but the two must still line up. When there is neither, and ``prior``'s own
+    period is ``report``'s or comes after it, the two reports were most likely given the wrong way
+    round, or one twice, and the error says so."""
     current = report.defaultPeriod
     candidates = {
         p.duration for p in prior.reportingPeriods if p.duration.end == current.start
@@ -325,6 +357,8 @@ def _linedUpDuration(report: Report, prior: Report) -> DurationPeriodHolder:
     if len(candidates) == 1:
         return next(iter(candidates))
     theirs = prior.defaultPeriod
+    if not candidates and _sameDayEarlier(theirs.end, current.start):
+        return theirs
     if not candidates and theirs == current:
         raise InlineReportException(
             f"Last year's report is for {_days(theirs)}, the same period as this report: is it "
@@ -335,11 +369,28 @@ def _linedUpDuration(report: Report, prior: Report) -> DurationPeriodHolder:
             f"Last year's report is for {_days(theirs)}, after this report's {_days(current)}: "
             f"are the two the wrong way round?"
         )
-    found = "no" if not candidates else "more than one"
+    if candidates:
+        raise InlineReportException(
+            f"The prior report has more than one period ending where this report's "
+            f"{_days(current)} starts. Its periods: {_listPeriods(prior.reportingPeriods)}; "
+            f"this report's: {_listPeriods(report.reportingPeriods)}."
+        )
+    dayBefore = current.firstDay - timedelta(days=1)
     raise InlineReportException(
-        f"Last year's report has {found} period ending where this report's {_days(current)} "
-        f"starts. Its periods: {_listPeriods(prior.reportingPeriods)}; "
-        f"this report's: {_listPeriods(report.reportingPeriods)}."
+        f"The prior report is for {_days(theirs)}, which does not line up with this report's "
+        f"{_days(current)}: it must end on {dayBefore.day} {dayBefore:%B}, the day before this report "
+        f"starts, in that year or an earlier one. Its periods: "
+        f"{_listPeriods(prior.reportingPeriods)}; this report's: "
+        f"{_listPeriods(report.reportingPeriods)}."
+    )
+
+
+def _sameDayEarlier(end: datetime, start: datetime) -> bool:
+    """Whether ``end`` is ``start``'s day and time of the year, in an earlier year."""
+    return end.year < start.year and (end.month, end.day, end.time()) == (
+        start.month,
+        start.day,
+        start.time(),
     )
 
 
