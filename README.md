@@ -1,6 +1,6 @@
 # VS and VSME Digital Template to XBRL Converter
 
-This Excel-to-XBRL converter has been developed by EFRAG to support the SME ecosystem in preparing reports aligned with the [Voluntary Sustainability Reporting Standard for non-listed SMEs (VSME)](https://www.efrag.org/en/projects/voluntary-reporting-standard-for-smes-vsme/concluded).
+This Excel-to-XBRL converter has been developed by EFRAG to support undertakings in preparing reports aligned with [Commission Delegated Regulation (EU) 2026/1560 of 3 July 2026 supplementing Directive 2013/34/EU of the European Parliament and of the Council by establishing sustainability reporting standards for voluntary use by undertakings protected by the value chain cap](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32026R1560&qid=1795182024385), i.e. the Voluntary Standard (previously known as VSME).
 
 The tool enables users to convert data from structured Excel templates into XBRL (eXtensible Business Reporting Language) format by leveraging Excel named ranges. Each named range in the Excel file must correspond exactly to the local name of the relevant element in the VS or VSME XBRL taxonomy. This ensures accurate and standards-compliant digital tagging of sustainability disclosures.
 
@@ -9,7 +9,7 @@ The tool enables users to convert data from structured Excel templates into XBRL
 
 A free instance of this tool is running on the [EFRAG XBRL site](https://xbrl.efrag.org/convert/)
 
-More information on the project, including an [Explanatory Note (PDF)](https://xbrl.efrag.org/downloads/vsme/VSME-Digital-Template-and-XBRL-Taxonomy-Explanatory-Note-October-2025.pdf) is provided on [EFRAG's website](https://www.efrag.org/en/vsme-digital-template-and-xbrl-taxonomy).
+More information on the project, including an [Explanatory Note (PDF)](https://www.efrag.org/sites/default/files/media/document/2026-12/VS%20Digital%20Template%20and%20XBRL%20Taxonomy%20-%20Explanatory%20Note%2C%20published%20on%201%20December%202026.pdf) is provided on [EFRAG's website](https://www.efrag.org/en/vsme-digital-template-and-xbrl-taxonomy).
 
 Please see the [Frequently Asked Questions (FAQ)](/digital-templates/FAQ.md) for help working with the digital template files.
 
