@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from playwright.sync_api import Browser, FilePayload, Page
 
 try:
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import expect, sync_playwright
 except ImportError:
     collect_ignore_glob = ["test_*.py"]
 else:
@@ -41,6 +41,7 @@ SAMPLE_XLSX = (
 
 # Conversion runs inside the results page request, Arelle and all.
 CONVERSION_TIMEOUT_MS = 60_000
+DOWNLOAD_BUTTONS = ("Download viewer", "Download XBRL Report", "Download xBRL-JSON")
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -115,6 +116,22 @@ def uploadAndConvert() -> Callable[..., None]:
     wait for the results page. ``workbook`` is a path or a Playwright file
     payload."""
     return _uploadAndConvert
+
+
+def _expectDownloads(page: Page, *, enabled: bool) -> None:
+    for name in DOWNLOAD_BUTTONS:
+        link = expect(page.get_by_role("link", name=name))
+        if enabled:
+            link.not_to_have_attribute("aria-disabled", "true")
+        else:
+            link.to_have_attribute("aria-disabled", "true")
+
+
+@pytest.fixture(scope="session")
+def expectDownloads() -> Callable[..., None]:
+    """``expectDownloads(page, enabled=...)``: every download button is enabled,
+    or every one is disabled."""
+    return _expectDownloads
 
 
 @pytest.fixture(scope="module")
