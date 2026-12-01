@@ -136,12 +136,18 @@ def test_page_is_shown_while_validating_then_updates_itself(
         )
 
 
+def clickWaitingDownload(page: Page) -> None:
+    """Click Download xBRL-JSON while validation is held. The click schedules the link's
+    navigation, which can't finish until validation does, so don't wait for it."""
+    page.get_by_role("link", name="Download xBRL-JSON").click(no_wait_after=True)
+
+
 def test_download_waits_for_validation(page: Page, uploadAndConvert, arelle):
     arelle.gate.clear()
     uploadAndConvert(page)
 
     with page.expect_download(timeout=SETTLE_TIMEOUT_MS) as info:
-        page.get_by_role("link", name="Download xBRL-JSON").click()
+        clickWaitingDownload(page)
         expect(page.locator("#loadingSpinner")).to_be_visible()
         arelle.gate.set()
 
@@ -158,7 +164,7 @@ def test_validation_errors_cancel_a_waiting_download(
     page.on("download", lambda download: downloads.append(download))
     uploadAndConvert(page)
 
-    page.get_by_role("link", name="Download xBRL-JSON").click()
+    clickWaitingDownload(page)
     expect(page.locator("#loadingSpinner")).to_be_visible()
     arelle.gate.set()
 
