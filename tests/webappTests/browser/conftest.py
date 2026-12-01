@@ -50,9 +50,10 @@ def pytest_collection_modifyitems(
 ) -> None:
     """The browser tests run only on their own (``pytest tests/webappTests/browser``,
     a CI job of its own): beside other tests, whose conversions fight for the CPU,
-    their clicks time out, so they are deselected. On their own, all on one xdist
-    worker: one Chromium, one server and Arelle loaded once. First, so the marks
-    are there when xdist reads them."""
+    their clicks time out, so they are deselected. On their own, each server (a
+    module's, or a results layout's) gets an xdist worker, so they run side by
+    side while the tests on each share one Chromium, server and Arelle. First,
+    so the marks are there when xdist reads them."""
     browserDir = Path(__file__).parent
     browser = [item for item in items if browserDir in item.path.parents]
     if len(browser) < len(items):
@@ -60,7 +61,11 @@ def pytest_collection_modifyitems(
         items[:] = [item for item in items if browserDir not in item.path.parents]
         return
     for item in browser:
-        item.add_marker(pytest.mark.xdist_group("browser"))
+        callspec = getattr(item, "callspec", None)
+        # test_live_page's server, one per results layout, is a group of its own.
+        layout = callspec.params.get("backgroundUrl") if callspec else None
+        group = f"browser-{item.path.stem}" + (f"-{layout}" if layout else "")
+        item.add_marker(pytest.mark.xdist_group(group))
 
 
 @pytest.fixture(scope="session")
