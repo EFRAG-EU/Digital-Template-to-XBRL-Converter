@@ -20,7 +20,7 @@ from mireport.xlsx_template_reader.templateaudit import (
 )
 
 SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "check-template.py"
-VS_ENTRY_POINT = "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/vs-all.xsd"
+VS_ENTRY_POINT = "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/vs-all.xsd"
 OLD_VSME_ENTRY_POINT = "https://xbrl.efrag.org/taxonomy/vsme/2026-05-01/vsme-all.xsd"
 
 

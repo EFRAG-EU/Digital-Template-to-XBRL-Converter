@@ -20,7 +20,7 @@ from mireport.xlsx_template_reader.processor import (
 
 CONVERTER_VERSION = OUR_VERSION_HOLDER.strip_build_metadata
 VSME_ENTRY_POINT = "https://xbrl.efrag.org/taxonomy/vsme/2026-05-01/vsme-all.xsd"
-VS_ENTRY_POINT = "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/vs-all.xsd"
+VS_ENTRY_POINT = "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/vs-all.xsd"
 OLD_VS_ENTRY_POINT = "https://xbrl.efrag.org/taxonomy/vs/2026-10-16/vs-all.xsd"
 UNLISTED_ENTRY_POINT = "https://example.org/taxonomy/other/all.xsd"
 

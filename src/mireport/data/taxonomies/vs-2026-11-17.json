@@ -17675,6 +17675,7 @@
       "dataType": "xbrli:decimalItemType",
       "labels": {
         "en": {
+          "http://www.xbrl.org/2003/role/documentation": "Calculation: total number of training hours offered to and completed by employees/ by total number of employees in headcount",
           "http://www.xbrl.org/2003/role/label": "Average number of annual training hours per employee"
         },
         "es": {
@@ -22647,7 +22648,7 @@
       "dataType": "dtr-types:percentItemType",
       "labels": {
         "en": {
-          "http://www.xbrl.org/2003/role/documentation": "Calculation: (number of employees who left during the reporting period / average number of employees during the reporting period) * 100",
+          "http://www.xbrl.org/2003/role/documentation": "Calculation: (number of employees who left during the reporting period / average number of employees during the reporting period in headcount) * 100",
           "http://www.xbrl.org/2003/role/label": "Employee turnover rate"
         },
         "es": {
@@ -27697,7 +27698,7 @@
       "dataType": "dtr-types:percentItemType",
       "labels": {
         "en": {
-          "http://www.xbrl.org/2003/role/documentation": "Calculation: (number of employees covered by collective bargaining agreements / total number of employees) * 100",
+          "http://www.xbrl.org/2003/role/documentation": "Calculation: (number of employees covered by collective bargaining agreements / total number of employees in headcount) * 100",
           "http://www.xbrl.org/2003/role/label": "Percentage of employees covered by collective bargaining agreements"
         },
         "es": {
@@ -28330,7 +28331,7 @@
       "dataType": "xbrli:decimalItemType",
       "labels": {
         "en": {
-          "http://www.xbrl.org/2003/role/documentation": "Calculation: (number of recordable work-related accidents in the reporting year / total number of hours worked in a year by all employees) * 200000. The amount of 200000 hours represents the total annual working hours of 100 employees (40 hours per week for 50 weeks per year) and serves as the standard base for calculating the incidence rate over a year, applicable to undertakings with up to 250 employees",
+          "http://www.xbrl.org/2003/role/documentation": "Calculation: (number of recordable work-related accidents in the reporting year / total number of hours worked in a year by all employees) * 200000 or 1000000. Based on the assumption that one full-time worker works 2,000 hours per year:\n(a) 200, 000 = the rate indicates the number of work-related accidents per 100 full-time workers over a yearly time frame\n(b)1, 000, 000 = the rate indicates the number of work-related accidents per 500 fulltime workers over a yearly time frame. The undertaking can explain whether the rates have been calculated based on 200,000 or 1,000,000 hours worked. If the undertaking cannot calculate directly the number of hours worked, it may estimate this on the basis of normal or standard hours of work.",
           "http://www.xbrl.org/2003/role/label": "Rate of recordable work related accidents in the reporting period"
         },
         "es": {
@@ -43459,7 +43460,7 @@
       "vs:ReportingScopesAxis": "vs:CurrentlyStatedMember",
       "vs:TypeOfPollutantAxis": "vs:TypeOfPollutantMember"
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-102": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-102": {
       "vs:ListOfSubsidiaryTable": {
         "primaryItems": [
           [
@@ -43487,7 +43488,7 @@
         "xbrldt:contextElement": "scenario"
       }
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-103": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-103": {
       "vs:ListOfSitesTable": {
         "primaryItems": [
           [
@@ -43527,7 +43528,7 @@
         "xbrldt:contextElement": "scenario"
       }
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-109": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-109": {
       "vs:BreakdownOfEnergyConsumptionTable": {
         "explicitDimensions": {
           "vs:BreakdownOfEnergyConsumptionAxis": [
@@ -43563,7 +43564,7 @@
         "xbrldt:contextElement": "scenario"
       }
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-110": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-110": {
       "vs:EstimatedAbsoluteGreenhouseGasEmissionsTable": {
         "explicitDimensions": {
           "vs:ReportingScopesAxis": [
@@ -43618,7 +43619,7 @@
         "xbrldt:contextElement": "scenario"
       }
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-113": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-113": {
       "vs:AmountOfEmissionsTable": {
         "explicitDimensions": {
           "vs:TypeOfPollutantAxis": [
@@ -43776,7 +43777,7 @@
         "xbrldt:contextElement": "scenario"
       }
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-114": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-114": {
       "vs:SitesInBiodiversitySensitiveAreasTable": {
         "primaryItems": [
           [
@@ -43808,7 +43809,7 @@
         "xbrldt:contextElement": "scenario"
       }
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-119": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-119": {
       "vs:WasteGeneratedTable": {
         "explicitDimensions": {
           "vs:TypeOfWasteAxis": [
@@ -44867,7 +44868,7 @@
         "xbrldt:contextElement": "scenario"
       }
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-121": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-121": {
       "vs:BreakdownOfAnnualMassFlowOfRelevantMaterialsUsedByTheUndertakingHypercube": {
         "primaryItems": [
           [
@@ -44899,7 +44900,7 @@
         "xbrldt:contextElement": "scenario"
       }
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-124": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-124": {
       "vs:EstimatedAbsoluteGreenhouseGasEmissionsTable": {
         "explicitDimensions": {
           "vs:ReportingScopesAxis": [
@@ -44955,7 +44956,7 @@
         "xbrldt:contextElement": "scenario"
       }
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-130": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-130": {
       "vs:NumberOfEmployeesForCountryOfEmploymentContractTable": {
         "explicitDimensions": {
           "vs:CountryOfEmploymentContractAxis": [
@@ -45239,7 +45240,7 @@
     }
   },
   "entryPointSet": [
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/vs-all.xsd"
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/vs-all.xsd"
   ],
   "namespaces": {
     "country": "https://xbrl.org/2024/iso3166",
@@ -45254,7 +45255,7 @@
     "property-part": "https://xbrl.org/taxonomy/int/codelist-common/2024/property-part",
     "ref": "http://www.xbrl.org/2006/ref",
     "utr": "http://www.xbrl.org/2009/utr",
-    "vs": "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/vs",
+    "vs": "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/vs",
     "waste": "https://xbrl.efrag.org/taxonomy/waste/2026-09-01/waste",
     "xbrldt": "http://xbrl.org/2005/xbrldt",
     "xbrli": "http://www.xbrl.org/2003/instance",
@@ -45263,7 +45264,7 @@
     "xs": "http://www.w3.org/2001/XMLSchema"
   },
   "presentation": {
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-100": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-100": {
       "definition": "[1000] Introduction and/or entity specific information",
       "labels": {
         "es": "[1000] Introducci\u00f3n y/u otra informaci\u00f3n espec\u00edfica de la entidad",
@@ -45288,7 +45289,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-101": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-101": {
       "definition": "[1010] B1 - General information - Basis for Preparation",
       "labels": {
         "es": "[1010] B1 - Informaci\u00f3n general - Base para la elaboraci\u00f3n",
@@ -45377,7 +45378,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-102": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-102": {
       "definition": "[1020] B1 - General information - List of subsidiaries",
       "labels": {
         "es": "[1020] B1 - Informaci\u00f3n general - Lista de filiales",
@@ -45418,7 +45419,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-103": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-103": {
       "definition": "[1030] B1 - General information - List of sites",
       "labels": {
         "es": "[1030] B1 - Informaci\u00f3n general - Lista de emplazamientos",
@@ -45471,7 +45472,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-104": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-104": {
       "definition": "[1040] B2 - General information - Practices, policies and/or future initiatives for transitioning towards a more sustainable economy",
       "labels": {
         "es": "[1040] B2 - Informaci\u00f3n general - Pr\u00e1cticas, pol\u00edticas o iniciativas futuras para la transici\u00f3n hacia una econom\u00eda m\u00e1s sostenible",
@@ -45504,7 +45505,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-105": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-105": {
       "definition": "[1050] B2 - General information - Cooperative specific disclosures",
       "labels": {
         "es": "[1050] B2 - Informaci\u00f3n general - Divulgaciones espec\u00edficas de cooperativas",
@@ -45537,7 +45538,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-106": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-106": {
       "definition": "[1060] C1 - General information - Strategy: Business Model and Sustainability \u2013 Related Initiatives",
       "labels": {
         "es": "[1060] C1 - Informaci\u00f3n general - Estrategia: Modelo de negocio y sostenibilidad - Iniciativas relacionadas",
@@ -45574,7 +45575,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-1065": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-1065": {
       "definition": "[1065] General information - Other and/or entity specific information",
       "rows": [
         [
@@ -45587,7 +45588,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-107": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-107": {
       "definition": "[1045] C2 - General information - Description of practices, policies and/or future initiatives for transitioning towards a more sustainable economy",
       "labels": {
         "es": "[1045] C2 - Informaci\u00f3n general - Descripci\u00f3n de pr\u00e1cticas, pol\u00edticas y/o iniciativas futuras para la transici\u00f3n hacia una econom\u00eda m\u00e1s sostenible",
@@ -45620,7 +45621,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-108": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-108": {
       "definition": "[1080] B3 - Environment - Total Energy Consumption",
       "labels": {
         "es": "[1080] B3 - Medio ambiente - Consumo total de energ\u00eda",
@@ -45645,7 +45646,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-109": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-109": {
       "definition": "[1090] B3 - Environment - Breakdown of energy consumption",
       "labels": {
         "es": "[1090] B3 - Medio ambiente - Desglose del consumo de energ\u00eda",
@@ -45702,7 +45703,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-110": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-110": {
       "definition": "[1100] B3 - Environment - Estimated Absolute Greenhouse Gas Emissions",
       "labels": {
         "es": "[1100] B3 \u2013 Emisiones absolutas estimadas de gases de efecto invernadero",
@@ -45775,7 +45776,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-112": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-112": {
       "definition": "[1120] B4 - Environment - Pollution of air, water and soil: availability of public disclosure",
       "labels": {
         "es": "[1120] B4 - Medio ambiente - Contaminaci\u00f3n del aire, agua y suelo: disponibilidad de divulgaci\u00f3n p\u00fablica",
@@ -45804,7 +45805,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-113": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-113": {
       "definition": "[1130] B4 - Environment - Pollution of air, water and soil: amount of emissions",
       "labels": {
         "es": "[1130] B4 - Medio ambiente - Contaminaci\u00f3n del aire, agua y suelo: cantidad de emisiones",
@@ -46257,7 +46258,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-114": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-114": {
       "definition": "[1140] B5 - Environment - Sites in biodiversity sensitive areas",
       "labels": {
         "es": "[1140] B5 - Medio ambiente - Emplazamientos en \u00e1reas sensibles para la biodiversidad",
@@ -46302,7 +46303,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-116": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-116": {
       "definition": "[1160] B6 - Environment - Water Withdrawal",
       "labels": {
         "es": "[1160] B6 - Medio Ambiente - Extracci\u00f3n de Agua",
@@ -46327,7 +46328,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-117": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-117": {
       "definition": "[1170] B6 - Environment - Water Consumption",
       "labels": {
         "es": "[1170] B6 - Medio ambiente - Consumo de agua",
@@ -46360,7 +46361,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-118": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-118": {
       "definition": "[1180] B7 - Environment - Description of circular economy principles",
       "labels": {
         "es": "[1180] B7 - Medio ambiente - Descripci\u00f3n de los principios de la econom\u00eda circular",
@@ -46389,7 +46390,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-119": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-119": {
       "definition": "[1190] B7 - Environment - Breakdown of waste by type",
       "labels": {
         "es": "[1190] B7 - Medio ambiente - Desglose de residuos por tipo",
@@ -50502,7 +50503,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-120": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-120": {
       "definition": "[1200] B7 - Environment - Total Hazardous and Non-Hazardous waste",
       "labels": {
         "es": "[1200] B7-  Medio ambiente - Residuos totales peligrosos y no peligrosos",
@@ -50563,7 +50564,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-121": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-121": {
       "definition": "[1210] B7 - Environment - Breakdown of annual mass-flow of relevant materials used by the undertaking",
       "labels": {
         "es": "[1210] B7 - Medio Ambiente - Desglose del flujo de masa anual de materiales relevantes utilizados por la empresa",
@@ -50608,7 +50609,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-122": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-122": {
       "definition": "[1220] B7 - Environment - Total annual mass-flow of materials used by the undertaking",
       "labels": {
         "es": "[1220] B7 - Medio ambiente - Flujo de masa anual total de materiales usados por la empresa",
@@ -50637,7 +50638,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-123": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-123": {
       "definition": "[1230] C3 - Environment - Greenhouse Gas Emissions Reduction Baseline and Target Year",
       "labels": {
         "es": "[1230] C3 - Medio ambiente - A\u00f1o base y a\u00f1o objetivo de reducci\u00f3n de emisiones de gases de efecto invernadero",
@@ -50666,7 +50667,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-124": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-124": {
       "definition": "[1240] C3 - Environment - Greenhouse Gas Emission Reduction Targets",
       "labels": {
         "es": "[1240] C3 - Medio ambiente - Objetivos de reducci\u00f3n de emisiones de gases de efecto invernadero",
@@ -50743,7 +50744,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-125": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-125": {
       "definition": "[1250] C3 - Environment - Disclosure of list of main actions the entity seeks to achieve its targets",
       "labels": {
         "es": "[1250] C3 - Medio ambiente - Divulgaci\u00f3n de la lista de las acciones principales que la entidad busca llevar a cabo para alcanzar sus objetivos",
@@ -50768,7 +50769,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-126": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-126": {
       "definition": "[1260] C3 - Environment - Transition plan for undertakings operating in high climate impact sectors",
       "labels": {
         "es": "[1260] C3 - Medio ambiente - Plan de transici\u00f3n para empresas que operan en sectores de alto impacto clim\u00e1tico",
@@ -50801,7 +50802,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-127": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-127": {
       "definition": "[1270] C4 - Environment - Climate risks",
       "labels": {
         "es": "[1270] C4 - Medio ambiente - Riesgos clim\u00e1ticos",
@@ -50842,7 +50843,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-1275": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-1275": {
       "definition": "[1275] Enviroment - Other and/or entity specific information",
       "labels": {
         "es": "[1275] Medio ambiente - Otra y/o informaci\u00f3n espec\u00edfica de la entidad",
@@ -50867,7 +50868,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-128": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-128": {
       "definition": "[1280] B8 - Social - Workforce - General characteristics: type of contract",
       "labels": {
         "es": "[1280] B8 - Social - Trabajadores - Caracter\u00edsticas generales: tipo de contrato",
@@ -50896,7 +50897,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-129": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-129": {
       "definition": "[1290] B8 - Social - Workforce - General characteristics: gender",
       "labels": {
         "es": "[1290] B8 - Social - Trabajadores - Caracter\u00edsticas generales: g\u00e9nero",
@@ -50933,7 +50934,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-130": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-130": {
       "definition": "[1300] B8 - Social - Workforce - General characteristics: country of employment",
       "labels": {
         "es": "[1300] B8 - Social - Trabajadores- Caracter\u00edsticas generales: pa\u00eds de empleo",
@@ -50974,7 +50975,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-132": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-132": {
       "definition": "[1320] B9 - Social - Workforce - Health and safety",
       "labels": {
         "es": "[1320] B9 - Social - Trabajadores- Salud y seguridad",
@@ -51007,7 +51008,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-133": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-133": {
       "definition": "[1330] B10 - Social - Workforce - Remuneration, collective bargaining and training",
       "labels": {
         "es": "[1330] B10 - Social - Trabajadores - Retribuci\u00f3n, negociaci\u00f3n colectiva y formaci\u00f3n",
@@ -51052,7 +51053,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-134": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-134": {
       "definition": "[1340] C5 - Social - Additional (general) workforce characteristics",
       "labels": {
         "es": "[1340] C5 - Social - Caracter\u00edsticas adicionales (generales) de los trabajadores",
@@ -51093,7 +51094,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-135": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-135": {
       "definition": "[1350] C6 - Social - Additional own workforce information - Human rights policies and processes",
       "labels": {
         "es": "[1350] C6 - Social - Informaci\u00f3n adicional sobre el personal propio - Pol\u00edticas y procesos en materia de derechos humanos",
@@ -51130,7 +51131,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-136": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-136": {
       "definition": "[1360] C7 - Social - Human rights incidents",
       "labels": {
         "es": "[1360] C7 - Social- Incidentes relacionados con los derechos humanos",
@@ -51175,7 +51176,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-1365": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-1365": {
       "definition": "[1365] Social - Other and/or entity specific information",
       "labels": {
         "es": "[1365] Social - Otra y/o informaci\u00f3n espec\u00edfica de la entidad",
@@ -51200,7 +51201,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-137": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-137": {
       "definition": "[1370] B11 - Governance - Convictions and fines for corruption and bribery",
       "labels": {
         "es": "[1370] B11 Gobernanza - Condenas y multas por corrupci\u00f3n y soborno",
@@ -51229,7 +51230,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-138": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-138": {
       "definition": "[1380] C8 - Governance - Revenues derived from certain activities",
       "labels": {
         "es": "[1380] C8 - Gobernanza - Ingresos derivados de determinadas actividades",
@@ -51278,7 +51279,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-140": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-140": {
       "definition": "[1400] C9 - Governance - Gender diversity ratio in the governance body",
       "labels": {
         "es": "[1400] C9 - Gobernanza - Ratio de diversidad de g\u00e9nero en el \u00f3rgano de gobernanza",
@@ -51307,7 +51308,7 @@
         ]
       ]
     },
-    "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/role/role-141": {
+    "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/role/role-141": {
       "definition": "[1410] Governance - Other and/or entity specific information",
       "labels": {
         "es": "[1410] Gobernanza - Otra y/o informaci\u00f3n espec\u00edfica de la entidad",

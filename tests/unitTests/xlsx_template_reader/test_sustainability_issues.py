@@ -17,7 +17,7 @@ from mireport.xlsx_template_reader._binder import WorkbookBinder
 from mireport.xlsx_template_reader._fact_creator import FactCreator
 from mireport.xlsx_template_reader._reader import WorkbookReader
 
-VS_ENTRY_POINT = "https://xbrl.efrag.org/taxonomy/vs/draft-2026-11-17/vs-all.xsd"
+VS_ENTRY_POINT = "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/vs-all.xsd"
 B2 = "SustainabilityIssueAddressedByPracticePolicyAndOrFutureInitiative"
 # The template's B2 columns, in order.
 TEMPLATE_COLUMNS = [
