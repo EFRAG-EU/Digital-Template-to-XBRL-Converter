@@ -180,6 +180,30 @@ def test_anything_else_is_not_a_boolean(
     assert "not a boolean" in message
 
 
+def test_a_text_block_is_read_as_markup(
+    doc: dict[str, Any], taxonomy: Taxonomy
+) -> None:
+    _factId, fact = _first(doc, taxonomy, lambda c, f: c.isTextblock)
+    fact["value"] = "<p>A <b>bold</b> line</p>"
+    processor, _ = _read(doc, strict=True)
+    assert any(
+        f.concept.isTextblock and str(f.value) == fact["value"]
+        for f in processor.report.facts
+    )
+
+
+@pytest.mark.parametrize(
+    "value", ["<p>unclosed", "a &nbsp; b", "<x:p>unbound prefix</x:p>"]
+)
+def test_a_text_block_must_be_well_formed(
+    doc: dict[str, Any], taxonomy: Taxonomy, value: str
+) -> None:
+    factId, fact = _first(doc, taxonomy, lambda c, f: c.isTextblock)
+    fact["value"] = value
+    _, message = _skipped(doc, factId)
+    assert "not well-formed XHTML" in message
+
+
 def test_a_monetary_fact_needs_a_currency(
     doc: dict[str, Any], taxonomy: Taxonomy
 ) -> None:
