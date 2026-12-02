@@ -596,19 +596,20 @@ class TestEditableSuffix:
         "git_output,expected",
         [
             # Long form "tag-N-ghash" is reduced to just the hash.
-            ("version/1.3.0-22-g4c86c9f", "+git.4c86c9f"),
-            ("version/1.3.0-22-g4c86c9f.dirty", "+git.4c86c9f.dirty"),
-            # Sitting exactly on a tag: the whole tag is used, sanitised.
-            ("version/1.3.0", "+git.version-1.3.0"),
-            ("1.3.0", "+git.1.3.0"),
+            ("version/1.3.0-22-g4c86c9f", "+e.git.4c86c9f"),
+            ("version/1.3.0-22-g4c86c9f.dirty", "+e.git.4c86c9f.dirty"),
+            # Sitting exactly on a tag: just a hint that this is editable.
+            ("version/1.3.0-0-g4c86c9f", "+e"),
+            ("version/1.3.0-0-g4c86c9f.dirty", "+e.dirty"),
+            ("1.3.0-0-g4c86c9f", "+e"),
             # No tags reachable, so --always gives a bare hash.
-            ("4c86c9f", "+git.4c86c9f"),
-            ("4c86c9f.dirty", "+git.4c86c9f.dirty"),
+            ("4c86c9f", "+e.git.4c86c9f"),
+            ("4c86c9f.dirty", "+e.git.4c86c9f.dirty"),
             # Characters semver forbids in build metadata become '-'.
-            ("release/v1.0_rc1", "+git.release-v1.0-rc1"),
-            ("feature/oh~no", "+git.feature-oh-no"),
+            ("release/v1.0_rc1", "+e.git.release-v1.0-rc1"),
+            ("feature/oh~no", "+e.git.feature-oh-no"),
             # Surrounding whitespace from git is stripped.
-            ("  4c86c9f\n", "+git.4c86c9f"),
+            ("  4c86c9f\n", "+e.git.4c86c9f"),
         ],
     )
     def test_git_describe_output_becomes_suffix(
@@ -622,7 +623,7 @@ class TestEditableSuffix:
         "git_output",
         [
             "version/1.3.0-22-g4c86c9f.dirty",
-            "version/1.3.0",
+            "version/1.3.0-0-g4c86c9f.dirty",
             "release/v1.0_rc1",
             "feature/oh~no",
             "4c86c9f",
@@ -644,10 +645,10 @@ class TestEditableSuffix:
             pytest.param(NotADirectoryError("cwd"), id="source-dir-gone"),
         ],
     )
-    def test_returns_empty_when_git_fails(self, monkeypatch, error):
+    def test_returns_editable_marker_when_git_fails(self, monkeypatch, error):
         _install_fake_distribution(monkeypatch, payload=_editable_payload())
         _install_fake_git(monkeypatch, error=error)
-        assert _editable_suffix() == ""
+        assert _editable_suffix() == "+e"
 
     def test_unexpected_exception_is_not_swallowed(self, monkeypatch):
         """The except clause is deliberately narrow.
