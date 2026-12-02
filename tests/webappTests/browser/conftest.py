@@ -113,6 +113,9 @@ def _uploadAndConvert(page: Page, workbook: Path | FilePayload = SAMPLE_XLSX) ->
     page.get_by_role("heading", name="Conversion Results").wait_for(
         timeout=CONVERSION_TIMEOUT_MS
     )
+    # The heading shows before the page's click handlers are added, on
+    # DOMContentLoaded; a click before then would just follow the link.
+    page.wait_for_load_state("domcontentloaded")
 
 
 @pytest.fixture(scope="session")
