@@ -159,6 +159,12 @@ class TestScopedCss:
         assert "#pdf-annex-2 { all: revert; }" in second.head_css
         assert "pdf-annex-2" not in first.head_css
 
+    def test_pages_look_like_the_reports_on_screen_only(self, annex) -> None:
+        """Print keeps pdf2htmlEX's own page breaks and no shadow."""
+        screen = annex.head_css[annex.head_css.index("@media screen") :]
+        assert "#pdf-annex-1 .pf { margin: 10mm auto;" in screen
+        assert "body.theme-dark #pdf-annex-1 .pf" in screen
+
 
 class TestNoStylesAtAll:
     def test_handles_an_annex_with_no_style_element(self) -> None:

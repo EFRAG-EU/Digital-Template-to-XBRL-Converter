@@ -272,6 +272,9 @@ def _wrapCss(cssTexts: Sequence[str], *, anchorId: str, idMap: dict[str, str]) -
     matching annex markup at all, since everything else the report defines is
     scoped to classes (``.page``, ``.fact``, ``.toc-*``, ...) an annex never
     has. See the module docstring for why this is not a ``@layer``.
+
+    Last, pdf2htmlEX's pages (``.pf``) are spaced and shadowed on screen like
+    the report's own ``.page``, rather than in pdf2htmlEX's darker style.
     """
     body = "\n".join(
         _renameIdSelectors(text, idMap) for text in cssTexts if text.strip()
@@ -281,7 +284,13 @@ def _wrapCss(cssTexts: Sequence[str], *, anchorId: str, idMap: dict[str, str]) -
         f"#{anchorId} a, #{anchorId} a:link, #{anchorId} a:visited, "
         f"#{anchorId} a:hover {{ all: revert; }}\n"
     )
-    return f"{reset}@scope (#{anchorId}) {{\n{body}\n}}\n"
+    pages = (
+        "@media screen {\n"
+        f"#{anchorId} .pf {{ margin: 10mm auto; box-shadow: 0 0 5px rgba(0, 0, 0, 0.1); }}\n"
+        f"body.theme-dark #{anchorId} .pf {{ box-shadow: 0 0 8px rgba(0, 0, 0, 0.4); }}\n"
+        "}\n"
+    )
+    return f"{reset}@scope (#{anchorId}) {{\n{body}\n}}\n{pages}"
 
 
 def _extractBody(root: etree._Element, *, anchorId: str) -> etree._Element:
