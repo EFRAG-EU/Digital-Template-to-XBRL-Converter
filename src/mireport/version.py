@@ -15,10 +15,11 @@ from urllib.request import url2pathname
 _BUILD_METADATA_SAFE_RE = re.compile(r"[^0-9A-Za-z.-]")
 _PACKAGE_NAME = "EFRAG-DigitalTemplateToXBRL-Converter"
 _VERSION_PARSE_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(.*)$")
-# A normalised PEP 440 release, with at most a pre-release segment.
-_PEP440_RE = re.compile(r"^(\d+\.\d+\.\d+)(?:(a|b|rc)(\d+))?$")
-# Semver orders these as PEP 440 orders a, b and rc.
-_PEP440_PRE_RELEASES = {"a": "alpha", "b": "beta", "rc": "rc"}
+# A normalised PEP 440 release, with at most a pre-release or dev segment.
+_PEP440_RE = re.compile(r"^(\d+\.\d+\.\d+)(?:(a|b|rc|\.dev)(\d+))?$")
+# Semver orders these as PEP 440 orders a, b and rc, and dev before rc. PEP 440
+# also puts dev before a and b, but semver doesn't; we only use dev and rc.
+_PEP440_PRE_RELEASES = {"a": "alpha", "b": "beta", "rc": "rc", ".dev": "dev"}
 L = logging.getLogger(__name__)
 
 
@@ -163,9 +164,10 @@ class VersionHolder:
 
     @classmethod
     def from_pep440(cls, version_str: str) -> Self:
-        """A Python package's version, "2.0.0rc1", as semver, "2.0.0-rc.1".
-        Dev, post and local versions have no semver form that keeps their
-        order, so they are refused."""
+        """A Python package's version, "2.0.0rc1", as semver, "2.0.0-rc.1", or
+        "2.1.0.dev0" as "2.1.0-dev.0". Post and local versions, and dev
+        releases of pre-releases, have no semver form that keeps their order,
+        so they are refused."""
         match = _PEP440_RE.match(version_str.strip())
         if not match:
             raise ValueError(f"Unsupported PEP 440 version: {version_str}")
