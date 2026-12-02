@@ -98,6 +98,8 @@ class TestVersionHolderFromPep440:
             ("2.0.0b3", "2.0.0-beta.3"),
             ("2.0.0rc10", "2.0.0-rc.10"),
             ("  2.0.0rc1  ", "2.0.0-rc.1"),
+            ("2.1.0.dev0", "2.1.0-dev.0"),
+            ("2.1.0.dev12", "2.1.0-dev.12"),
         ],
     )
     def test_from_pep440(self, version_str, expected):
@@ -115,6 +117,20 @@ class TestVersionHolderFromPep440:
         assert holders == sorted(holders)
         assert all(a < b for a, b in pairwise(holders))
 
+    def test_dev_releases_keep_their_order(self):
+        ordered = [
+            "2.0.1",
+            "2.1.0.dev0",
+            "2.1.0.dev1",
+            "2.1.0.dev10",
+            "2.1.0rc1",
+            "2.1.0",
+        ]
+
+        holders = [VersionHolder.from_pep440(v) for v in ordered]
+
+        assert all(a < b for a, b in pairwise(holders))
+
     def test_a_pre_release_is_not_the_release(self):
         holder = VersionHolder.from_pep440("2.0.0rc1")
 
@@ -125,7 +141,16 @@ class TestVersionHolderFromPep440:
     @pytest.mark.parametrize(
         "version_str",
         # No semver form keeps their order, so none is guessed.
-        ["2.0.0.dev1", "2.0.0.post1", "2.0.0+local", "2.0", "2.0.0-rc.1", "", "bad"],
+        [
+            "2.0.0rc1.dev1",
+            "2.0.0.post1",
+            "2.0.0+local",
+            "2.0",
+            "2.0.0-rc.1",
+            "2.0.0dev1",
+            "",
+            "bad",
+        ],
     )
     def test_from_pep440_invalid(self, version_str):
         with pytest.raises(ValueError):
