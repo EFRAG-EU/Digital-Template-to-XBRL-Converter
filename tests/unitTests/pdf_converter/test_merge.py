@@ -168,6 +168,77 @@ class TestNoStylesAtAll:
         assert "@scope (#pdf-annex-3)" in annex.head_css
 
 
+# Shaped like pdf2htmlEX's stock template, its full-window viewer and all.
+VIEWER_SOURCE = b"""<!DOCTYPE html>
+<html><head><meta charset=utf-8>
+<style type="text/css">#page-container{position:absolute;top:0;left:0}</style>
+</head>
+<body>
+<div id="sidebar"><div id="outline"><a href="#pf1">Heading</a></div></div>
+<div id="page-container">
+<div id="pf1" class="pf" data-page-no=1><div class="pc">One</div></div>
+<div id="pf2" class="pf" data-page-no=2><div class="pc">Two</div></div>
+</div>
+<div class="loading-indicator"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></div>
+</body>
+</html>
+"""
+
+
+class TestViewerDropped:
+    """pdf2htmlEX's viewer fills the browser window, so merged into a report it
+    covers the report itself. Only its pages are kept."""
+
+    @pytest.fixture
+    def body(self) -> etree._Element:
+        return buildMergedAnnex(
+            _normalisedAnnex(VIEWER_SOURCE), index=1, label="annex1.pdf"
+        ).body
+
+    def test_the_viewer_goes(self, body) -> None:
+        ids = {e.get("id") for e in body.iter() if e.get("id")}
+        assert not {"page-container", "sidebar", "outline"} & {
+            i.removeprefix("pdf-annex-1-") for i in ids
+        }
+        assert not body.xpath("//*[contains(@class, 'loading-indicator')]")
+        assert "Heading" not in etree.tostring(body, encoding="unicode")
+
+    def test_the_pages_stay_in_order_directly_in_the_annex(self, body) -> None:
+        assert [page.get("id") for page in body] == [
+            "pdf-annex-1-pf1",
+            "pdf-annex-1-pf2",
+        ]
+        assert [page.xpath("string()") for page in body] == ["One", "Two"]
+
+    def test_the_viewers_css_is_left_to_match_nothing(self) -> None:
+        annex = buildMergedAnnex(
+            _normalisedAnnex(VIEWER_SOURCE), index=1, label="a.pdf"
+        )
+        assert "#page-container" in annex.head_css
+        assert "pdf-annex-1-page-container" not in annex.head_css
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            b'x<div id="page-container">a<div class="pf">P</div>b</div>c',
+            b'<i>x</i><div id="page-container">a<div class="pf">P</div>b</div>c',
+            b'x<div id="sidebar">gone</div>a<div class="pf">P</div>b<div class="loading-indicator"></div>c',
+        ],
+    )
+    def test_no_text_is_lost_or_reordered(self, body: bytes) -> None:
+        html = b"<html><body>" + body + b"</body></html>"
+        annex = buildMergedAnnex(_normalisedAnnex(html), index=1, label="a.pdf")
+        assert annex.body.xpath("string()") == "xaPbc"
+
+    def test_other_content_is_left_alone(self) -> None:
+        normalised = _normalisedAnnex(
+            b'<html><body><div id="page1"><p>Text</p></div> tail</body></html>'
+        )
+        annex = buildMergedAnnex(normalised, index=1, label="plain.pdf")
+        assert [e.get("id") for e in annex.body] == ["pdf-annex-1-page1"]
+        assert "Text" in _html(annex)
+
+
 def _annex(anchor_id: str = "pdf-annex-1", label: str = "annex1.pdf") -> MergedAnnex:
     return MergedAnnex(
         anchor_id=anchor_id,

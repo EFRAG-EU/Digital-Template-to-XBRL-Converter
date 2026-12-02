@@ -18,6 +18,10 @@ report's own). Both are handled here, once per annex, so that:
 - the annex's own CSS can never affect anything outside its container, via
   ``@scope`` (:func:`_wrapCss`).
 
+A third is that pdf2htmlEX wraps its pages in a viewer built to fill the
+browser window, which in a merged report covers the report itself; only the
+pages are kept (:func:`_dropViewer`).
+
 Isolation the other way round — keeping the *report's* own CSS from reaching
 into a merged annex — is handled here too, rather than by touching the
 report's stylesheet at all: an unlayered, id-prefixed reset is emitted ahead of
@@ -128,11 +132,52 @@ def buildMergedAnnex(root: etree._Element, *, index: int, label: str) -> MergedA
         collide with each other.
     """
     anchorId = f"pdf-annex-{index}"
+    _dropViewer(root)
     idMap = _renameIds(root, prefix=f"{anchorId}-")
     cssTexts = _extractStyles(root)
     headCss = _wrapCss(cssTexts, anchorId=anchorId, idMap=idMap)
     body = _extractBody(root, anchorId=anchorId)
     return MergedAnnex(anchor_id=anchorId, label=label, body=body, head_css=headCss)
+
+
+def _dropViewer(root: etree._Element) -> None:
+    """Take the pages in @root out of pdf2htmlEX's document viewer.
+
+    Its stock template puts the pages in ``#page-container``, a scroller
+    absolutely positioned to fill the browser window, beside an outline
+    ``#sidebar`` and a loading indicator. Merged into a report, that container
+    is positioned against the report's top-left corner and draws over it. So
+    the pages take the container's place and the rest goes. The viewer's CSS
+    rules stay but match nothing. pdftohtml's output has none of these.
+    """
+    for element in root.xpath(
+        "//*[@id='sidebar' or contains(concat(' ', @class, ' '), ' loading-indicator ')]"
+    ):
+        del element[:]
+        element.text = None
+        _replaceWithChildren(element)
+    for element in root.xpath("//*[@id='page-container']"):
+        _replaceWithChildren(element)
+
+
+def _replaceWithChildren(element: etree._Element) -> None:
+    """Put @element's content where @element is, text and tail included."""
+    parent = element.getparent()
+    assert parent is not None
+    children = list(element)
+    # Text with no element of its own joins whatever comes before it.
+    before = element.text or ""
+    if children:
+        children[-1].tail = (children[-1].tail or "") + (element.tail or "") or None
+    else:
+        before += element.tail or ""
+    if before:
+        if (previous := element.getprevious()) is not None:
+            previous.tail = (previous.tail or "") + before
+        else:
+            parent.text = (parent.text or "") + before
+    index = parent.index(element)
+    parent[index : index + 1] = children
 
 
 def _renameIds(root: etree._Element, *, prefix: str) -> dict[str, str]:

@@ -293,6 +293,20 @@ class TestRealConversionMergedInAPackage:
         reportFile = mergeAnnexesIntoReport(report.getInlineReport(), [annex])
         return buildReportPackage(reportFile, topLevel=report.packageTopLevelName)
 
+    def test_the_annex_has_no_full_window_viewer(self, pdfBytes: bytes) -> None:
+        """pdf2htmlEX's viewer, positioned against the browser window, would
+        draw a merged annex over the top of the report."""
+        annex = buildMergedAnnex(
+            convertPdfToXhtml(pdfBytes, injectIxHeader=False), index=1, label="a.pdf"
+        )
+        ids = {
+            e.get("id").removeprefix("pdf-annex-1-")
+            for e in annex.body.iter()
+            if e.get("id")
+        }
+        assert not {"page-container", "sidebar", "outline"} & ids
+        assert not annex.body.xpath("//*[contains(@class, 'loading-indicator')]")
+
     def test_stays_a_single_file_report(self, package: FilelikeAndFileName) -> None:
         """No docset member means the layout is unchanged from a plain report."""
         with zipfile.ZipFile(BytesIO(package.fileContent)) as zf:
