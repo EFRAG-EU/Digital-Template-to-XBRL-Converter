@@ -50,12 +50,18 @@ exist — nothing here reaches back into ``inlinereport.py`` or its templates.
 from __future__ import annotations
 
 import copy
-import re
 from typing import TYPE_CHECKING, NamedTuple
 
 import tinycss2
 from lxml import etree
-from tinycss2.ast import HashToken, QualifiedRule
+from tinycss2.ast import (
+    Declaration,
+    DimensionToken,
+    HashToken,
+    IdentToken,
+    LiteralToken,
+    QualifiedRule,
+)
 
 from mireport.filesupport import FilelikeAndFileName
 from mireport.html_to_xhtml import XHTML_NAMESPACE
@@ -63,6 +69,8 @@ from mireport.pdf_converter._exceptions import PdfConversionError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from tinycss2.ast import Node
 
 # The class of a merged annex's container, and (through ANNEX_LABELS) of the
 # wrapper normalisation puts round a document set member's body: one name, so
@@ -72,10 +80,6 @@ ANNEX_CLASS = "pdf-annex"
 
 # Added to a pdf2htmlEX page wider than it is tall, so it prints landscape.
 LANDSCAPE_CLASS = "pdf-annex-landscape"
-
-# pdf2htmlEX's screen rule for a page width or height class, e.g.
-# ".w0{width:793.919802px;}". Its print rules give the same in pt.
-_PAGE_SIZE_RULE = re.compile(r"\.([wh]\w+)\{(?:width|height):([\d.]+)px;\}")
 
 # Attributes whose value (or, for the first, only when it starts with "#") is
 # a same-document id reference that must follow an id it points to when that
@@ -270,19 +274,42 @@ def _renameIdSelectors(cssText: str, idMap: dict[str, str]) -> str:
 def _markLandscapePages(root: etree._Element, cssTexts: Sequence[str]) -> None:
     """Add :data:`LANDSCAPE_CLASS` to each pdf2htmlEX page (``.pf``) in @root
     wider than it is tall, to print on landscape paper. A page's size is in
-    its ``wN`` and ``hN`` classes, defined in pixels for the screen."""
-    sizes: dict[str, float] = {}
-    for text in cssTexts:
-        for name, value in _PAGE_SIZE_RULE.findall(text):
-            sizes.setdefault(name, float(value))
+    its ``wN`` and ``hN`` classes (:func:`_pageSizeClasses`)."""
+    sizeClasses = _pageSizeClasses(cssTexts)
     for page in root.xpath("//*[contains(concat(' ', @class, ' '), ' pf ')]"):
         classes = page.get("class", "").split()
-        width = next((sizes[c] for c in classes if c.startswith("w") and c in sizes), 0)
-        height = next(
-            (sizes[c] for c in classes if c.startswith("h") and c in sizes), 0
-        )
-        if width > height:
+        size = dict(sizeClasses[c] for c in classes if c in sizeClasses)
+        if size.get("width", 0) > size.get("height", 0):
             page.set("class", " ".join([*classes, LANDSCAPE_CLASS]))
+
+
+def _pageSizeClasses(cssTexts: Sequence[str]) -> dict[str, tuple[str, float]]:
+    """pdf2htmlEX's page width and height classes, e.g.
+    ``.w0{width:793.919802px;}``: each class name, with the property it sets
+    and its size in pixels. Only top-level (screen) rules are read; pdf2htmlEX
+    gives the same sizes again in pt inside ``@media print``."""
+    sizeClasses: dict[str, tuple[str, float]] = {}
+    for text in cssTexts:
+        for rule in tinycss2.parse_stylesheet(text, skip_whitespace=True):
+            if not isinstance(rule, QualifiedRule):
+                continue
+            declarations = tinycss2.parse_declaration_list(
+                rule.content, skip_comments=True, skip_whitespace=True
+            )
+            match _significant(rule.prelude), declarations:
+                case (
+                    [LiteralToken(value="."), IdentToken(value=name)],
+                    [Declaration(lower_name="width" | "height" as dimension) as size],
+                ):
+                    match _significant(size.value):
+                        case [DimensionToken(lower_unit="px", value=pixels)]:
+                            sizeClasses.setdefault(name, (dimension, pixels))
+    return sizeClasses
+
+
+def _significant(tokens: Sequence[Node]) -> list[Node]:
+    """@tokens without whitespace and comments."""
+    return [t for t in tokens if t.type not in ("whitespace", "comment")]
 
 
 def _wrapCss(cssTexts: Sequence[str], *, anchorId: str, idMap: dict[str, str]) -> str:
