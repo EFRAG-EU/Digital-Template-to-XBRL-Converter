@@ -18,6 +18,7 @@ from mireport.html_to_xhtml import normaliseDocument, parseDocument
 from mireport.pdf_converter import ANNEX_LABELS, PdfConversionError
 from mireport.pdf_converter._merge import (
     ANNEX_CLASS,
+    LANDSCAPE_CLASS,
     MergedAnnex,
     buildMergedAnnex,
     mergeAnnexesIntoReport,
@@ -162,8 +163,32 @@ class TestScopedCss:
     def test_pages_look_like_the_reports_on_screen_only(self, annex) -> None:
         """Print keeps pdf2htmlEX's own page breaks and no shadow."""
         screen = annex.head_css[annex.head_css.index("@media screen") :]
+        screen = screen[: screen.index("@media print")]
         assert "#pdf-annex-1 .pf { margin: 10mm auto;" in screen
         assert "body.theme-dark #pdf-annex-1 .pf" in screen
+
+    def test_pages_print_at_real_size_on_a4(self, annex) -> None:
+        """pdf2htmlEX's print CSS is 4/3 too big."""
+        printed = annex.head_css[annex.head_css.index("@media print") :]
+        assert "#pdf-annex-1 .pf { zoom: 0.75; page: pdf-annex-portrait; }" in printed
+        assert "@page pdf-annex-portrait { size: A4 portrait; margin: 0; }" in printed
+        assert "@page pdf-annex-landscape { size: A4 landscape; margin: 0; }" in printed
+
+
+# pdf2htmlEX's page size classes: screen rules in px, then print ones in pt.
+PAGES_SOURCE = b"""<!DOCTYPE html>
+<html><head><meta charset=utf-8>
+<style type="text/css">.w0{width:793.919802px;}.h0{height:1122.666386px;}
+.w1{width:1122.666386px;}.h1{height:793.919802px;}</style>
+<style type="text/css">@media print{.w0{width:793.920000pt;}.h0{height:1122.666667pt;}}</style>
+</head><body><div class="pf w0 h0">Portrait</div><div class="pf w1 h1">Landscape</div>
+<div class="t h1">Not a page</div></body></html>"""
+
+
+def test_landscape_pages_are_marked_to_print_landscape() -> None:
+    annex = buildMergedAnnex(_normalisedAnnex(PAGES_SOURCE), index=1, label="a.pdf")
+    classes = [e.get("class") for e in annex.body.iter() if e.get("class")]
+    assert classes[1:] == ["pf w0 h0", f"pf w1 h1 {LANDSCAPE_CLASS}", "t h1"]
 
 
 class TestNoStylesAtAll:

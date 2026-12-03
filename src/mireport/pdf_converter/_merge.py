@@ -50,6 +50,7 @@ exist — nothing here reaches back into ``inlinereport.py`` or its templates.
 from __future__ import annotations
 
 import copy
+import re
 from typing import TYPE_CHECKING, NamedTuple
 
 import tinycss2
@@ -68,6 +69,13 @@ if TYPE_CHECKING:
 # an annex is recognisable (and, e.g., selectable by a future print stylesheet)
 # whichever code wrapped it.
 ANNEX_CLASS = "pdf-annex"
+
+# Added to a pdf2htmlEX page wider than it is tall, so it prints landscape.
+LANDSCAPE_CLASS = "pdf-annex-landscape"
+
+# pdf2htmlEX's screen rule for a page width or height class, e.g.
+# ".w0{width:793.919802px;}". Its print rules give the same in pt.
+_PAGE_SIZE_RULE = re.compile(r"\.([wh]\w+)\{(?:width|height):([\d.]+)px;\}")
 
 # Attributes whose value (or, for the first, only when it starts with "#") is
 # a same-document id reference that must follow an id it points to when that
@@ -135,6 +143,7 @@ def buildMergedAnnex(root: etree._Element, *, index: int, label: str) -> MergedA
     _dropViewer(root)
     idMap = _renameIds(root, prefix=f"{anchorId}-")
     cssTexts = _extractStyles(root)
+    _markLandscapePages(root, cssTexts)
     headCss = _wrapCss(cssTexts, anchorId=anchorId, idMap=idMap)
     body = _extractBody(root, anchorId=anchorId)
     return MergedAnnex(anchor_id=anchorId, label=label, body=body, head_css=headCss)
@@ -258,6 +267,24 @@ def _renameIdSelectors(cssText: str, idMap: dict[str, str]) -> str:
     return tinycss2.serialize(rules) if changed else cssText
 
 
+def _markLandscapePages(root: etree._Element, cssTexts: Sequence[str]) -> None:
+    """Add :data:`LANDSCAPE_CLASS` to each pdf2htmlEX page (``.pf``) in @root
+    wider than it is tall, to print on landscape paper. A page's size is in
+    its ``wN`` and ``hN`` classes, defined in pixels for the screen."""
+    sizes: dict[str, float] = {}
+    for text in cssTexts:
+        for name, value in _PAGE_SIZE_RULE.findall(text):
+            sizes.setdefault(name, float(value))
+    for page in root.xpath("//*[contains(concat(' ', @class, ' '), ' pf ')]"):
+        classes = page.get("class", "").split()
+        width = next((sizes[c] for c in classes if c.startswith("w") and c in sizes), 0)
+        height = next(
+            (sizes[c] for c in classes if c.startswith("h") and c in sizes), 0
+        )
+        if width > height:
+            page.set("class", " ".join([*classes, LANDSCAPE_CLASS]))
+
+
 def _wrapCss(cssTexts: Sequence[str], *, anchorId: str, idMap: dict[str, str]) -> str:
     """Combine @cssTexts into one stylesheet, isolated to @anchorId.
 
@@ -274,7 +301,10 @@ def _wrapCss(cssTexts: Sequence[str], *, anchorId: str, idMap: dict[str, str]) -
     has. See the module docstring for why this is not a ``@layer``.
 
     Last, pdf2htmlEX's pages (``.pf``) are spaced and shadowed on screen like
-    the report's own ``.page``, rather than in pdf2htmlEX's darker style.
+    the report's own ``.page``, rather than in pdf2htmlEX's darker style, and
+    printed on A4 like them, one page to a sheet. pdf2htmlEX's print CSS gives
+    sizes in points but with its numbers for pixels at real size, 4/3 too big,
+    so ``zoom`` scales the pages back.
     """
     body = "\n".join(
         _renameIdSelectors(text, idMap) for text in cssTexts if text.strip()
@@ -289,6 +319,12 @@ def _wrapCss(cssTexts: Sequence[str], *, anchorId: str, idMap: dict[str, str]) -
         f"#{anchorId} .pf {{ margin: 10mm auto; box-shadow: 0 0 5px rgba(0, 0, 0, 0.1); }}\n"
         f"body.theme-dark #{anchorId} .pf {{ box-shadow: 0 0 8px rgba(0, 0, 0, 0.4); }}\n"
         "}\n"
+        "@media print {\n"
+        f"#{anchorId} .pf {{ zoom: 0.75; page: pdf-annex-portrait; }}\n"
+        f"#{anchorId} .pf.{LANDSCAPE_CLASS} {{ page: pdf-annex-landscape; }}\n"
+        "}\n"
+        "@page pdf-annex-portrait { size: A4 portrait; margin: 0; }\n"
+        "@page pdf-annex-landscape { size: A4 landscape; margin: 0; }\n"
     )
     return f"{reset}@scope (#{anchorId}) {{\n{body}\n}}\n{pages}"
 
