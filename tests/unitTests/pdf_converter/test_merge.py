@@ -10,6 +10,8 @@ styling leaking onto — or being overridden by — the report around it.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from lxml import etree
 
@@ -141,8 +143,6 @@ class TestScopedCss:
         assert "#pdf-annex-1-special" in annex.head_css
 
     def test_original_id_selector_does_not_survive_unrenamed(self, annex) -> None:
-        import re
-
         # No "#special" that is not part of the longer renamed selector.
         assert not re.search(r"(?<!-)#special\b", annex.head_css)
 
@@ -189,6 +189,36 @@ def test_landscape_pages_are_marked_to_print_landscape() -> None:
     annex = buildMergedAnnex(_normalisedAnnex(PAGES_SOURCE), index=1, label="a.pdf")
     classes = [e.get("class") for e in annex.body.iter() if e.get("class")]
     assert classes[1:] == ["pf w0 h0", f"pf w1 h1 {LANDSCAPE_CLASS}", "t h1"]
+
+
+FONTS_SOURCE = b"""<!DOCTYPE html>
+<html><head><meta charset=utf-8>
+<style type="text/css">@font-face{font-family:ff1;src:url(data:font/woff;base64,AA==)}
+.ff0{font-family:sans-serif;}.ff1{font-family:ff1;line-height:1}</style>
+<style type="text/css">@media print{.x{font:12px ff1, serif}}</style>
+</head><body><p class="ff1">Text</p></body></html>"""
+
+
+class TestFontFamilies:
+    """pdf2htmlEX names its fonts ff1, ff2, ... in every PDF, and @scope
+    doesn't confine a font face, so each annex's are renamed its own."""
+
+    @pytest.fixture
+    def css(self) -> str:
+        normalised = _normalisedAnnex(FONTS_SOURCE)
+        return buildMergedAnnex(normalised, index=2, label="a.pdf").head_css
+
+    def test_font_faces_are_renamed(self, css) -> None:
+        assert "@font-face{font-family:pdf-annex-2-ff1;" in css
+
+    def test_uses_follow_across_style_elements_and_media(self, css) -> None:
+        assert ".ff1{font-family:pdf-annex-2-ff1;" in css
+        assert "font:12px pdf-annex-2-ff1, serif" in css
+
+    def test_other_families_and_class_names_are_left_alone(self, css) -> None:
+        assert ".ff0{font-family:sans-serif;}" in css
+        # No ff1 left but in the class selector .ff1 and the renamed family.
+        assert not re.search(r"(?<![-.\w])ff1\b", css)
 
 
 class TestNoStylesAtAll:
