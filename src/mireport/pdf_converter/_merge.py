@@ -18,7 +18,7 @@ report's own). Both are handled here, once per annex, so that:
 - the annex's own CSS can never affect anything outside its container, via
   ``@scope`` (:func:`_wrapCss`), and its ``@font-face`` names, which
   ``@scope`` doesn't confine, are renamed unique to it
-  (:func:`_renameFontFamilies`).
+  (:func:`replaceFontFamilies`).
 
 A third is that pdf2htmlEX wraps its pages in a viewer built to fill the
 browser window, which in a merged report covers the report itself; only the
@@ -73,7 +73,7 @@ from mireport.html_to_xhtml import XHTML_NAMESPACE
 from mireport.pdf_converter._exceptions import PdfConversionError
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Callable, Iterator, Sequence
 
     from tinycss2.ast import Node
 
@@ -318,14 +318,16 @@ def _significant(tokens: Sequence[Node]) -> list[Node]:
     return [t for t in tokens if t.type not in ("whitespace", "comment")]
 
 
-def _renameFontFamilies(cssTexts: Sequence[str], *, prefix: str) -> list[str]:
-    """Rename every font family an ``@font-face`` in @cssTexts defines to
-    ``{prefix}{name}``, and every ``font-family``/``font`` naming one.
-
-    A font face is not confined by ``@scope``, and pdf2htmlEX names its fonts
-    ``ff1``, ``ff2``, ... in every document, so unrenamed, the last annex's
-    fonts would draw every annex's text, with the wrong glyphs. Only unquoted
-    names are renamed, as pdf2htmlEX writes them.
+def replaceFontFamilies(
+    cssTexts: Sequence[str],
+    replacement: Callable[[str], str],
+    *,
+    keepFontFaces: bool = True,
+) -> list[str]:
+    """Replace every font family an ``@font-face`` in @cssTexts defines, there
+    and in every ``font-family``/``font`` naming it, with ``replacement(name)``.
+    Without @keepFontFaces, the ``@font-face`` rules are dropped. Only unquoted
+    names are replaced, as pdf2htmlEX writes them.
     """
     sheets = [
         tinycss2.parse_stylesheet(text, skip_comments=False, skip_whitespace=False)
@@ -335,18 +337,24 @@ def _renameFontFamilies(cssTexts: Sequence[str], *, prefix: str) -> list[str]:
         token.value
         for rules in sheets
         for rule in rules
-        if isinstance(rule, AtRule) and rule.lower_at_keyword == "font-face"
+        if _isFontFace(rule)
         for token in _fontFamilyTokens(rule.content or [])
     }
     if not names:
         return list(cssTexts)
+    if not keepFontFaces:
+        sheets = [[rule for rule in rules if not _isFontFace(rule)] for rules in sheets]
     for rules in sheets:
         for rule in rules:
             if isinstance(rule, (AtRule, QualifiedRule)):
                 for token in _fontFamilyTokens(rule.content or []):
                     if token.value in names:
-                        token.value = f"{prefix}{token.value}"
+                        token.value = replacement(token.value)
     return [tinycss2.serialize(rules) for rules in sheets]
+
+
+def _isFontFace(rule: Node) -> bool:
+    return isinstance(rule, AtRule) and rule.lower_at_keyword == "font-face"
 
 
 def _fontFamilyTokens(tokens: list[Node]) -> Iterator[IdentToken]:
@@ -391,10 +399,12 @@ def _wrapCss(cssTexts: Sequence[str], *, anchorId: str, idMap: dict[str, str]) -
     sizes in points but with its numbers for pixels at real size, 4/3 too big,
     so ``zoom`` scales the pages back.
     """
+    # A font face is not confined by @scope, and pdf2htmlEX names its fonts
+    # ff1, ff2, ... in every document, so unrenamed, the last annex's fonts
+    # would draw every annex's text, with the wrong glyphs.
+    fontsRenamed = replaceFontFamilies(cssTexts, lambda name: f"{anchorId}-{name}")
     body = "\n".join(
-        _renameIdSelectors(text, idMap)
-        for text in _renameFontFamilies(cssTexts, prefix=f"{anchorId}-")
-        if text.strip()
+        _renameIdSelectors(text, idMap) for text in fontsRenamed if text.strip()
     )
     reset = (
         f"#{anchorId} {{ all: revert; }}\n"

@@ -22,16 +22,26 @@ that for every backend afterwards, from the working directory.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, NamedTuple
+
+from lxml import etree
+
+from mireport.pdf_converter._merge import replaceFontFamilies
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+L = logging.getLogger(__name__)
 
 # Every backend writes here, inside its private working directory. Fixed rather
 # than derived from the upload's name because the two tools disagree about what
 # the final argument means — pdf2htmlEX treats it as a name within --dest-dir,
 # pdftohtml as a path, and appends ".html" to anything not already ending in it.
 WORKING_OUTPUT_NAME = "output.html"
+
+# pdf2htmlEX's message for a font it could not rebuild.
+_NOT_FLATTENED = "Cannot flatten a non-CID font"
 
 
 class PdfConverterBackend:
@@ -48,6 +58,9 @@ class PdfConverterBackend:
 
     def outputPath(self, workingDir: Path) -> Path:
         return workingDir / WORKING_OUTPUT_NAME
+
+    def adjustOutput(self, root: etree._Element, messages: str) -> None:
+        """Fix up the parsed output @root of a run that printed @messages."""
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}({self.name!r})"
@@ -102,6 +115,27 @@ class Pdf2HtmlExBackend(PdfConverterBackend):
             str(inputPath),
             WORKING_OUTPUT_NAME,
         ]
+
+    def adjustOutput(self, root: etree._Element, messages: str) -> None:
+        """When pdf2htmlEX could not rebuild a font, show every font as plain
+        ``sans-serif`` instead of its own.
+
+        "Cannot flatten a non-CID font" means a font the PDF calls CID-keyed
+        holds an ordinary CFF font, which pdf2htmlEX cannot map; its text, right
+        in the HTML, would be drawn with the wrong glyphs. The message doesn't
+        say which font, so none is kept.
+        """
+        if _NOT_FLATTENED not in messages:
+            return
+        L.warning("pdf2htmlEX could not rebuild a font; showing plain fonts instead")
+        styles = list(root.iter("{*}style"))
+        plain = replaceFontFamilies(
+            [style.text or "" for style in styles],
+            lambda _: "sans-serif",
+            keepFontFaces=False,
+        )
+        for style, text in zip(styles, plain, strict=True):
+            style.text = text
 
 
 class PdfToHtmlBackend(PdfConverterBackend):
