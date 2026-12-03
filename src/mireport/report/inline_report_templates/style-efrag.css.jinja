@@ -86,61 +86,6 @@ td {
     font-weight: normal;
 }
 
-@media print {
-  /* Define global page settings */
-  @page portrait {
-    size: A4 portrait;
-  }
-
-  /* Override landscape pages */
-  @page landscape {
-    size: A4 landscape;
-  }
-
-  /* Ensure portrait and landscape pages match */
-  .portrait-page {
-    page: portrait;
-  }
-
-  .landscape-page {
-    page: landscape;
-  }
-
-  /* Ensure no margins, padding, or shadows on print */
-  body {
-    margin: 0;
-    padding: 0;
-    background: white;
-  }
-
-  .page {
-    page-break-after: always; /* Force page breaks */
-    page-break-inside: auto;
-    box-shadow: none;
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    height: auto;
-  }
-
-  .toc-list,
-  .fact-list {
-    page-break-inside: auto;
-  }
-
-  .toc-list li,
-  .fact,
-  .thematic-table tbody tr {
-    page-break-inside: avoid;
-  }
-
-  /* Optional: hide screen-only elements */
-  .no-print {
-    display: none;
-  }
-
-}
-
 
 .page {
     margin: 10mm auto;
@@ -209,6 +154,68 @@ td {
 .landscape-page {
     width: 297mm;
     min-height: 208mm;
+}
+
+/* Print: after the page rules above, so it overrides them */
+@media print {
+  /* Define global page settings */
+  @page portrait {
+    size: A4 portrait;
+  }
+
+  /* Override landscape pages */
+  @page landscape {
+    size: A4 landscape;
+  }
+
+  /* Ensure portrait and landscape pages match */
+  .portrait-page {
+    page: portrait;
+  }
+
+  .landscape-page {
+    page: landscape;
+  }
+
+  /* Ensure no margins, padding, or shadows on print */
+  body {
+    margin: 0;
+    padding: 0;
+    background: white;
+  }
+
+  .page {
+    page-break-after: always; /* Force page breaks */
+    page-break-inside: auto;
+    box-shadow: none;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+  }
+
+  /* A trailing margin would spill onto a sheet of its own */
+  .page > :last-child {
+    margin-bottom: 0;
+  }
+
+  .toc-list,
+  .fact-list {
+    page-break-inside: auto;
+  }
+
+  .toc-list li,
+  .fact,
+  .thematic-table tbody tr {
+    page-break-inside: avoid;
+  }
+
+  /* Optional: hide screen-only elements */
+  .no-print {
+    display: none;
+  }
+
 }
 
 /* Cover Page */
