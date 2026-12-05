@@ -250,10 +250,6 @@ def test_reports_given_the_wrong_way_round_or_twice_say_so(
 
 YEAR_ENTRY_POINT = "test://synthetic/baseline-year"
 YEAR = qname("YearAxis")
-# Until #435: every duration that ends where this report's starts is taken for comparatives.
-_REFUSED_UNTIL_435 = pytest.mark.xfail(
-    raises=InlineReportException, strict=True, reason="#435"
-)
 
 
 @pytest.fixture
@@ -353,10 +349,11 @@ def _everyFact(report: InlineReport) -> list[tuple[str, PeriodRole, str, Any]]:
 )
 def test_a_current_report_that_already_has_comparatives_raises(period: str) -> None:
     """Revenue for the year before, or for a period overlapping this report's, beside this
-    report's own Revenue: a comparative."""
+    report's own Revenue: a comparative. The error names one."""
     current = _report(_revenue("100"), _revenue("100"), _revenue("90", period))
-    with pytest.raises(InlineReportException, match="already has comparatives"):
+    with pytest.raises(InlineReportException, match="already has comparatives") as e:
         _merge(current, _report(_revenue("90", PRIOR)))
+    assert f"One of them: {qname('Revenue')} for " in str(e.value)
 
 
 def test_a_current_report_with_a_prior_period_raises() -> None:
@@ -386,7 +383,6 @@ def test_a_current_report_with_baseline_and_target_years_merges() -> None:
 
 
 @pytest.mark.usefixtures("yearAxis")
-@_REFUSED_UNTIL_435
 def test_a_baseline_in_the_year_before_is_not_a_comparative() -> None:
     """A target set in last year's report, with that year as its baseline (#435). This report's
     baseline emissions are for the year before, but under the baseline member: nothing it says
@@ -403,7 +399,6 @@ def test_a_baseline_in_the_year_before_is_not_a_comparative() -> None:
 
 
 @pytest.mark.usefixtures("yearAxis")
-@_REFUSED_UNTIL_435
 def test_the_prior_reports_own_baseline_is_not_taken_twice() -> None:
     """The prior report set that target, so its baseline is its own year: this report's year
     before. It is not a comparative (this report has no baseline for its own period), so it is
@@ -421,7 +416,6 @@ def test_the_prior_reports_own_baseline_is_not_taken_twice() -> None:
 
 
 @pytest.mark.usefixtures("yearAxis")
-@_REFUSED_UNTIL_435
 def test_a_figure_only_for_the_year_before_stays_and_the_prior_reports_is_left_out() -> (
     None
 ):
@@ -449,7 +443,9 @@ def test_a_baseline_does_not_hide_a_comparative_in_the_same_year() -> None:
     current = _thisYearsReport(
         _emissions("100"), _baseline("70", PRIOR), _emissions("95", PRIOR)
     )
-    with pytest.raises(InlineReportException, match="already has comparatives"):
+    with pytest.raises(
+        InlineReportException, match="One of them: .*Emissions for 2024"
+    ):
         _merge(current, _lastYearsReport(_emissions("90", PRIOR)))
 
 

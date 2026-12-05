@@ -175,7 +175,7 @@ def _checkMergeable(report: Report, prior: Report) -> _Merge:
     _checkSameReporter(report, prior)
     ours = alignToTaxonomy(prior.taxonomy, report.taxonomy)
     this = _ThisReport.of(report)
-    _checkNoComparatives(report)
+    _checkNoComparatives(report, this)
     lined = _linedUpDuration(report, prior)
     if report.hasNamedPeriod(PRIOR_PERIOD_NAME):
         raise InlineReportException(
@@ -389,19 +389,28 @@ def _checkSameReporter(report: Report, prior: Report) -> None:
         )
 
 
-def _checkNoComparatives(report: Report) -> None:
+def _checkNoComparatives(report: Report, this: _ThisReport) -> None:
     """Comparatives come from the prior report, so this one must not have any already: a prior
-    period, or a duration that overlaps its own or ends where it starts. Other durations, such as
-    baseline and target years, are left alone."""
+    period, or a fact in a duration that overlaps its own or ends where it starts about something
+    it says for its own period (the same concept and dimensions), which is all a comparative can
+    be. Any other fact there, such as a baseline year's, is left alone, whatever its year."""
     current = report.defaultPeriod
-    if report.priorReportPeriod is not None or any(
-        _overlapsOrPrecedes(p.duration, current)
-        for p in report.reportingPeriods
-        if p.duration != current
-    ):
+    comparatives = [
+        f
+        for f in report.facts
+        if (d := f.period.reportPeriod.duration) != current
+        and _overlapsOrPrecedes(d, current)
+        and _subject(f) in this.subjects
+    ]
+    if report.priorReportPeriod is not None or comparatives:
+        example = (
+            f" One of them: {c.concept.qname} for {_days(c.period.reportPeriod.duration)}."
+            if (c := next(iter(comparatives), None))
+            else ""
+        )
         raise InlineReportException(
             f"This report already has comparatives for {_days(current)}, so the prior report "
-            f"cannot add them. Its periods: {_listPeriods(report.reportingPeriods)}."
+            f"cannot add them. Its periods: {_listPeriods(report.reportingPeriods)}.{example}"
         )
 
 
