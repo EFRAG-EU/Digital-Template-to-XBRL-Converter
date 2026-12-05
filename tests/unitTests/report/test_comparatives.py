@@ -251,10 +251,6 @@ def test_reports_given_the_wrong_way_round_or_twice_say_so(
 YEAR_ENTRY_POINT = "test://synthetic/baseline-year"
 YEAR = qname("YearAxis")
 MOVED = "2022-01-01T00:00:00/2023-01-01T00:00:00"
-# Until baselines and targets are compared, nothing is said about them.
-_SILENT_UNTIL_COMPARED = pytest.mark.xfail(
-    raises=AssertionError, strict=True, reason="baselines and targets not compared"
-)
 
 
 @pytest.fixture
@@ -428,7 +424,6 @@ def test_the_prior_reports_own_baseline_is_not_taken_twice() -> None:
 
 
 @pytest.mark.usefixtures("yearAxis")
-@_SILENT_UNTIL_COMPARED
 def test_a_figure_only_for_the_year_before_stays_and_the_prior_reports_is_left_out() -> (
     None
 ):
@@ -510,7 +505,6 @@ def test_an_unchanged_baseline_and_target_say_nothing() -> None:
 
 
 @pytest.mark.usefixtures("yearAxis")
-@_SILENT_UNTIL_COMPARED
 def test_a_restated_baseline_is_a_warning() -> None:
     """The same baseline year, a different figure."""
     current = _thisYearsReport(_emissions("100"), _baseline("70", BASELINE))
@@ -525,7 +519,6 @@ def test_a_restated_baseline_is_a_warning() -> None:
 
 
 @pytest.mark.usefixtures("yearAxis")
-@_SILENT_UNTIL_COMPARED
 def test_a_restated_target_is_a_warning() -> None:
     current = _thisYearsReport(_emissions("100"), _target("55"))
     prior = _lastYearsReport(_emissions("90", PRIOR), _target("50"))
@@ -550,7 +543,6 @@ def test_a_baseline_within_its_rounding_is_unchanged() -> None:
 
 
 @pytest.mark.usefixtures("yearAxis")
-@_SILENT_UNTIL_COMPARED
 def test_a_moved_baseline_year_is_one_warning() -> None:
     """A new base year is said once, as a move of every figure in it: not as new figures and
     dropped ones."""
@@ -580,7 +572,6 @@ def test_a_moved_baseline_year_is_one_warning() -> None:
 
 
 @pytest.mark.usefixtures("yearAxis")
-@_SILENT_UNTIL_COMPARED
 def test_a_dropped_target_is_news() -> None:
     """Met, retired or quietly abandoned: the reader is told, not warned."""
     current = _thisYearsReport(_emissions("100"))
@@ -596,7 +587,6 @@ def test_a_dropped_target_is_news() -> None:
 
 
 @pytest.mark.usefixtures("yearAxis")
-@_SILENT_UNTIL_COMPARED
 def test_a_baseline_in_the_year_before_is_compared_with_the_prior_reports_own() -> None:
     """The prior report set the target with its own year as the baseline (#435): this report's
     baseline for that year should be the same figure."""

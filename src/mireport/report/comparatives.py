@@ -122,6 +122,7 @@ def mergePriorReport(
     report.setPriorPeriodName(PRIOR_PERIOD_NAME)
     taken, skipped, dropped = _takeFacts(merge, prior, results, fileName)
     _tellReader(merge, prior, taken, skipped, dropped, results, fileName)
+    _compareOtherYears(merge, prior, results, fileName)
     return PriorMerge(len(taken), dict(skipped))
 
 
@@ -131,7 +132,7 @@ class _ThisReport:
 
     # What it says for its own period (_subject): a comparative is shown beside one of these, or
     # not at all.
-    subjects: frozenset[tuple[object, frozenset]]
+    subjects: frozenset[_Subject]
     # Its own booleans outside tables, with their values: a prior one with the same value is no news.
     unchanged: frozenset[tuple[Concept, object]]
     # All its facts, by duplicateKey.
@@ -311,6 +312,132 @@ def _tellReader(
     _warnOfOtherCurrencies(report, taken, results, fileName)
 
 
+def _compareOtherYears(
+    merge: _Merge, prior: Report, results: ConversionResultsBuilder, fileName: str
+) -> None:
+    """What both reports say beyond this report's own subjects (a baseline, a target, a figure
+    given only for another year) should agree from one year to the next, for each such subject:
+
+    - a figure for the same period that differs has been restated: a warning;
+    - figures only for other periods than the prior report's have moved: one warning for all
+      that moved alike, as a new base year moves every figure in it;
+    - one the prior report gives for a period other than the one lined up with this report's,
+      and this report leaves out, has been dropped: news. The prior report's own figures that
+      this report does not give again are last year's, not dropped.
+    """
+    here = _bySubject((_subject(f), f) for f in merge.report.facts if not f.isNil)
+    there = _bySubject(
+        (subject, f)
+        for f in prior.facts
+        if (subject := _ourSubject(f, merge.ours)) is not None
+    )
+    # The figures moved, by the periods they were for and now are: a new base year moves them all.
+    moved: defaultdict[tuple[str, str], list[str]] = defaultdict(list)
+    for subject, theirs in there.items():
+        if subject in merge.this.subjects:
+            continue
+        what = _describe(subject)
+        mine = here.get(subject, {})
+        if mine and mine.keys().isdisjoint(theirs):
+            moved[_whenAll(theirs), _whenAll(mine)].append(what)
+            continue
+        for period, their in theirs.items():
+            if (my := mine.get(period)) is not None:
+                if _differs(merge, my, their):
+                    results.addMessage(
+                        f"{what} for {_when(period)} differs from {fileName}: "
+                        f"{my.value} in this report, {their.value} there.",
+                        Severity.WARNING,
+                        MessageType.Conversion,
+                    )
+            elif _partOf(period, merge.lined) is None:
+                results.addMessage(
+                    f"{what} for {_when(period)} is in {fileName} but not in this report.",
+                    Severity.INFO,
+                    MessageType.Conversion,
+                )
+    for (was, now), whats in moved.items():
+        results.addMessage(
+            f"Figures for {was} in {fileName} are for {now} in this report: "
+            f"{', '.join(sorted(whats))}.",
+            Severity.WARNING,
+            MessageType.Conversion,
+        )
+
+
+def _bySubject(
+    facts: Iterable[tuple[_Subject, Fact]],
+) -> dict[_Subject, dict[_Period, Fact]]:
+    """Facts by subject, then by period: the first of any duplicates."""
+    found: defaultdict[_Subject, dict[_Period, Fact]] = defaultdict(dict)
+    for subject, fact in facts:
+        found[subject].setdefault(fact.period.oim, fact)
+    return found
+
+
+def _ourSubject(fact: Fact, ours: Mapping[QName, Concept]) -> _Subject | None:
+    """``fact``'s subject on our taxonomy (``_subject``), or None if it is nil or cannot be
+    matched to it (as ``_take`` judges)."""
+    if (
+        fact.isNil
+        or any(c.qname not in ours for c in _named(fact))
+        or _typeOf(ours[fact.concept.qname]) != _typeOf(fact.concept)
+    ):
+        return None
+    explicit = {
+        (ours[d.qname], ours[m.qname]) for d, m in fact.explicit_dimensions.items()
+    }
+    typed = {(ours[d.qname], v) for d, v in fact.typed_dimensions.items()}
+    return ours[fact.concept.qname], frozenset(explicit | typed)
+
+
+def _differs(merge: _Merge, mine: Fact, theirs: Fact) -> bool:
+    """Whether ``theirs``, from the prior report, says something else than ``mine`` for the same
+    subject and period: not the same value, nor within the decimals of both (duplicateClass).
+    One that cannot be built on this report cannot be compared with it, so is not said to differ."""
+    try:
+        built = (
+            _onOurTaxonomy(merge.report, theirs, merge.ours)
+            .setPeriod(theirs.period.oim)
+            .buildFact()
+        )
+    except InlineReportException:
+        return False
+    return duplicateClass(mine, built) not in (
+        DuplicateClass.COMPLETE,
+        DuplicateClass.CONSISTENT,
+    )
+
+
+def _describe(subject: _Subject) -> str:
+    """A subject for people: its concept's label, and its members' (or typed values) in brackets."""
+    concept, dimensions = subject
+    members = [
+        _label(value) if isinstance(value, Concept) else str(value)
+        for _, value in sorted(dimensions, key=lambda d: str(d[0].qname))
+    ]
+    return f"{_label(concept)} [{', '.join(members)}]" if members else _label(concept)
+
+
+def _label(concept: Concept) -> str:
+    return concept.getStandardLabel(
+        fallbackIfMissing=str(concept.qname), removeSuffix=True
+    )
+
+
+def _when(period: _Period) -> str:
+    """A period for people: its days, or the day an instant ends."""
+    match period:
+        case DurationPeriodHolder():
+            return _days(period)
+        case _:
+            return f"the end of {(period.instant - timedelta(days=1)).date()}"
+
+
+def _whenAll(periods: Iterable[_Period]) -> str:
+    return ", ".join(sorted(_when(p) for p in periods))
+
+
 def alignToTaxonomy(theirs: Taxonomy, ours: Taxonomy) -> Mapping[QName, Concept]:
     """Our concept for each of ``theirs``' that it has. ``theirs`` is ``ours``, or another version of
     it (one the same disclosure config names, areVersionsOfOneTaxonomy) whose concepts are matched
@@ -484,7 +611,11 @@ def _dimensions(fact: Fact) -> frozenset:
     )
 
 
-def _subject(fact: Fact) -> tuple[object, frozenset]:
+# What a fact is about, whatever its period: its concept and its dimensions with their values.
+_Subject = tuple[Concept, frozenset]
+
+
+def _subject(fact: Fact) -> _Subject:
     """What ``fact`` is about, whatever its period: its concept and its dimensions."""
     return fact.concept, _dimensions(fact)
 
