@@ -236,6 +236,110 @@ def test_reports_given_the_wrong_way_round_or_twice_say_so(
         _merge(_report(_revenue("100", current)), _report(_revenue("90", prior)))
 
 
+# What this report already says about the year before.
+#
+# The prior report supplies the comparatives, so this report must not have any of its own. A
+# comparative is a fact for a period before this report's (ending where it starts) or overlapping
+# it, about the same subject (concept and dimensions) as a fact for this report's own period: the
+# only kind of fact the merge ever adds. Anything else this report says about the year before is
+# not a comparative, and the merge goes ahead around it: a baseline year's figures, under a member
+# of their own, or a figure it gives only for that year.
+#
+# The facts below use a Year axis whose default is the reporting year, with a baseline-year member,
+# as a GHG reduction target (VS C3) does. The merge does not know those names: only the subjects.
+
+YEAR_ENTRY_POINT = "test://synthetic/baseline-year"
+YEAR = qname("YearAxis")
+
+
+@pytest.fixture
+def yearAxis(register_taxonomy: Callable[[dict[str, Any]], Taxonomy]) -> None:
+    register_taxonomy(
+        taxonomy_json(
+            YEAR_ENTRY_POINT,
+            concepts={
+                qname("Group"): concept("Group", abstract=True),
+                qname("Emissions"): concept("Emissions", numeric=True),
+                qname("Headcount"): concept("Headcount", numeric=True),
+                YEAR: concept("Year [Axis]", dimension=True),
+                qname("ReportingYear"): concept("Reporting year", abstract=True),
+                qname("BaselineYear"): concept("Baseline year", abstract=True),
+                qname("YearCube"): concept("Year cube", hypercube=True),
+            },
+            presentation={
+                ROLE: {
+                    "definition": "Comparatives",
+                    "rows": [
+                        [0, qname("Group")],
+                        [1, qname("Emissions")],
+                        [1, qname("Headcount")],
+                    ],
+                }
+            },
+            dimensions={
+                "_defaults": {YEAR: qname("ReportingYear")},
+                ROLE: {
+                    qname("YearCube"): cube(
+                        [qname("Emissions")],
+                        {YEAR: [qname("ReportingYear"), qname("BaselineYear")]},
+                    )
+                },
+            },
+        )
+    )
+
+
+def _emissions(value: str, period: str = DURATION) -> dict[str, Any]:
+    return fact(qname("Emissions"), value, period=period)
+
+
+def _baseline(value: str, period: str) -> dict[str, Any]:
+    """Emissions in a baseline year: the same concept, under a member of their own."""
+    return fact(
+        qname("Emissions"),
+        value,
+        period=period,
+        dimensions={YEAR: qname("BaselineYear")},
+    )
+
+
+def _headcount(value: str, period: str) -> dict[str, Any]:
+    return fact(qname("Headcount"), value, period=period)
+
+
+def _thisYearsReport(*facts: dict[str, Any]) -> InlineReport:
+    return _yearReport(facts, own=DURATION)
+
+
+def _lastYearsReport(*facts: dict[str, Any]) -> InlineReport:
+    return _yearReport(facts, own=PRIOR)
+
+
+def _yearReport(facts: tuple[dict[str, Any], ...], *, own: str) -> InlineReport:
+    """A report whose own period is ``own``, said rather than left to the reader, which takes the
+    period with the most facts (a tie to the one ending last, such as a target year)."""
+    report = _report(*facts, entryPoint=YEAR_ENTRY_POINT)
+    (period,) = (p for p in report.reportingPeriods if str(p.duration) == own)
+    report.setDefaultPeriodName(period.name)
+    return report
+
+
+def _everyFact(report: InlineReport) -> list[tuple[str, PeriodRole, str, Any]]:
+    """Each fact as (period, role, concept and any members, value), in a stable order."""
+    return sorted(
+        (
+            str(f.period.reportPeriod.duration),
+            report.periodRole(f.period.reportPeriod),
+            " ".join(
+                [f.concept.qname.localName]
+                + [m.qname.localName for m in f.explicit_dimensions.values()]
+            ),
+            f.value,
+        )
+        for f in report.facts
+    )
+
+
 @pytest.mark.parametrize(
     "period",
     [
@@ -244,12 +348,16 @@ def test_reports_given_the_wrong_way_round_or_twice_say_so(
     ],
 )
 def test_a_current_report_that_already_has_comparatives_raises(period: str) -> None:
+    """Revenue for the year before, or for a period overlapping this report's, beside this
+    report's own Revenue: a comparative. The error names one."""
     current = _report(_revenue("100"), _revenue("100"), _revenue("90", period))
-    with pytest.raises(InlineReportException, match="already has comparatives"):
+    with pytest.raises(InlineReportException, match="already has comparatives") as e:
         _merge(current, _report(_revenue("90", PRIOR)))
+    assert f"One of them: {qname('Revenue')} for " in str(e.value)
 
 
 def test_a_current_report_with_a_prior_period_raises() -> None:
+    """A prior period is where comparatives go: one already named is refused, whatever it holds."""
     current = _report(_revenue("100"), _revenue("100"), _revenue("90", PRIOR))
     current.setPriorPeriodName(current.reportingPeriods[1].name)
     with pytest.raises(InlineReportException, match="already has comparatives"):
@@ -257,6 +365,7 @@ def test_a_current_report_with_a_prior_period_raises() -> None:
 
 
 def test_a_current_report_with_baseline_and_target_years_merges() -> None:
+    """Years well before and after this report's are no business of the merge."""
     current = _report(
         _revenue("100"),
         _revenue("100"),
@@ -271,6 +380,73 @@ def test_a_current_report_with_baseline_and_target_years_merges() -> None:
         BASELINE: PeriodRole.OTHER,
         TARGET: PeriodRole.OTHER,
     }
+
+
+@pytest.mark.usefixtures("yearAxis")
+def test_a_baseline_in_the_year_before_is_not_a_comparative() -> None:
+    """A target set in last year's report, with that year as its baseline (#435). This report's
+    baseline emissions are for the year before, but under the baseline member: nothing it says
+    for its own period is about them. The prior report's emissions come in beside them, in a
+    prior period of their own on the same dates."""
+    current = _thisYearsReport(_emissions("100"), _baseline("70", PRIOR))
+    _, merged = _merge(current, _lastYearsReport(_emissions("90", PRIOR)))
+    assert merged.taken == 1 and not merged.skipped
+    assert _everyFact(current) == [
+        (PRIOR, PeriodRole.OTHER, "Emissions BaselineYear", 70),
+        (PRIOR, PeriodRole.PRIOR, "Emissions", 90),
+        (DURATION, PeriodRole.CURRENT, "Emissions", 100),
+    ]
+
+
+@pytest.mark.usefixtures("yearAxis")
+def test_the_prior_reports_own_baseline_is_not_taken_twice() -> None:
+    """The prior report set that target, so its baseline is its own year: this report's year
+    before. It is not a comparative (this report has no baseline for its own period), so it is
+    left out, and this report's baseline stands alone."""
+    current = _thisYearsReport(_emissions("100"), _baseline("70", PRIOR))
+    prior = _lastYearsReport(_emissions("90", PRIOR), _baseline("70", PRIOR))
+    _, merged = _merge(current, prior)
+    assert merged.taken == 1
+    assert merged.skipped == {SkipReason.NOTHING_CURRENT: 1}
+    assert _everyFact(current) == [
+        (PRIOR, PeriodRole.OTHER, "Emissions BaselineYear", 70),
+        (PRIOR, PeriodRole.PRIOR, "Emissions", 90),
+        (DURATION, PeriodRole.CURRENT, "Emissions", 100),
+    ]
+
+
+@pytest.mark.usefixtures("yearAxis")
+def test_a_figure_only_for_the_year_before_stays_and_the_prior_reports_is_left_out() -> (
+    None
+):
+    """Headcount this report gives for the year before but not for its own: there is nothing to
+    compare it with, so it is not a comparative. It stays as it is. The prior report's headcount
+    is left out for the same reason, with no warning that it differs: neither is shown beside
+    this report's own figures."""
+    current = _thisYearsReport(_emissions("100"), _headcount("40", PRIOR))
+    prior = _lastYearsReport(_emissions("90", PRIOR), _headcount("45", PRIOR))
+    results, merged = _merge(current, prior)
+    assert merged.taken == 1
+    assert merged.skipped == {SkipReason.NOTHING_CURRENT: 1}
+    assert not _messages(results, Severity.WARNING)
+    assert _everyFact(current) == [
+        (PRIOR, PeriodRole.OTHER, "Headcount", 40),
+        (PRIOR, PeriodRole.PRIOR, "Emissions", 90),
+        (DURATION, PeriodRole.CURRENT, "Emissions", 100),
+    ]
+
+
+@pytest.mark.usefixtures("yearAxis")
+def test_a_baseline_does_not_hide_a_comparative_in_the_same_year() -> None:
+    """Last year's emissions under the default member are about the same thing as this year's:
+    a comparative, baseline or not beside it."""
+    current = _thisYearsReport(
+        _emissions("100"), _baseline("70", PRIOR), _emissions("95", PRIOR)
+    )
+    with pytest.raises(
+        InlineReportException, match="One of them: .*Emissions for 2024"
+    ):
+        _merge(current, _lastYearsReport(_emissions("90", PRIOR)))
 
 
 def test_only_the_lined_up_duration_is_taken_and_the_rest_named() -> None:

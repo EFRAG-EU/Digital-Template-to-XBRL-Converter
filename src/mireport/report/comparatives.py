@@ -99,7 +99,6 @@ _SKIP_MESSAGES: Mapping[SkipReason, tuple[Severity, str]] = {
 }
 
 
-# The part of an entry point's URL that changes from one version of a taxonomy to the next.
 def mergePriorReport(
     report: Report, prior: Report, results: ConversionResultsBuilder, *, fileName: str
 ) -> PriorMerge:
@@ -118,89 +117,160 @@ def mergePriorReport(
     name (alignToTaxonomy). Raises InlineReportException, before changing ``report``, when the two
     cannot be merged.
     """
+    merge = _checkMergeable(report, prior)
+    report.addPeriod(PRIOR_PERIOD_NAME, merge.lined)
+    report.setPriorPeriodName(PRIOR_PERIOD_NAME)
+    taken, skipped, dropped = _takeFacts(merge, prior, results, fileName)
+    _tellReader(merge, prior, taken, skipped, dropped, results, fileName)
+    return PriorMerge(len(taken), dict(skipped))
+
+
+@dataclass(frozen=True, slots=True)
+class _ThisReport:
+    """This report as the prior report's facts are compared with it, read before any is added."""
+
+    # What it says for its own period (_subject): a comparative is shown beside one of these, or
+    # not at all.
+    subjects: frozenset[tuple[object, frozenset]]
+    # Its own booleans outside tables, with their values: a prior one with the same value is no news.
+    unchanged: frozenset[tuple[Concept, object]]
+    # All its facts, by duplicateKey.
+    existing: Mapping[tuple, list[Fact]]
+
+    @classmethod
+    def of(cls, report: Report) -> _ThisReport:
+        own = [
+            f
+            for f in report.facts
+            if f.period.reportPeriod == report.defaultReportPeriod
+        ]
+        existing: defaultdict[tuple, list[Fact]] = defaultdict(list)
+        for fact in report.facts:
+            existing[fact.duplicateKey].append(fact)
+        return cls(
+            subjects=frozenset(_subject(f) for f in own),
+            unchanged=frozenset(
+                (f.concept, f.value)
+                for f in own
+                if f.concept.isBoolean and not _dimensions(f)
+            ),
+            existing=dict(existing),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class _Merge:
+    """A merge every check has let through: this report, our concept for each of the prior
+    report's, the prior period, and this report as it stood."""
+
+    report: Report
+    ours: Mapping[QName, Concept]
+    lined: DurationPeriodHolder
+    this: _ThisReport
+
+
+def _checkMergeable(report: Report, prior: Report) -> _Merge:
+    """Every check that can refuse the merge, before ``report`` changes: raises
+    InlineReportException when the two cannot be merged."""
     _checkSameReporter(report, prior)
-    theirs = prior.taxonomy
-    ours = alignToTaxonomy(theirs, report.taxonomy)
-    current = report.defaultPeriod
-    _checkNoComparatives(report)
+    ours = alignToTaxonomy(prior.taxonomy, report.taxonomy)
+    this = _ThisReport.of(report)
+    _checkNoComparatives(report, this)
     lined = _linedUpDuration(report, prior)
-    if not report.addPeriod(PRIOR_PERIOD_NAME, lined):
+    if report.hasNamedPeriod(PRIOR_PERIOD_NAME):
         raise InlineReportException(
             f"The report already has a period named {PRIOR_PERIOD_NAME!r}."
         )
-    report.setPriorPeriodName(PRIOR_PERIOD_NAME)
+    return _Merge(report, ours, lined, this)
 
-    existing: dict[tuple, list[Fact]] = defaultdict(list)
-    for fact in report.facts:
-        existing[fact.duplicateKey].append(fact)
-    # What this report says for its own period: a comparative is shown beside one of these, or not at all.
-    thisYears = {
-        _subject(f)
-        for f in report.facts
-        if f.period.reportPeriod == report.defaultReportPeriod
-    }
-    # Its own booleans outside tables: a prior one with the same value is no news.
-    unchanged = {
-        (f.concept, f.value)
-        for f in report.facts
-        if f.concept.isBoolean
-        and not _dimensions(f)
-        and f.period.reportPeriod == report.defaultReportPeriod
-    }
-    dropped: Counter[ReportPeriod] = Counter()
-    skipped: Counter[SkipReason] = Counter()
+
+def _takeFacts(
+    merge: _Merge, prior: Report, results: ConversionResultsBuilder, fileName: str
+) -> tuple[list[Fact], Counter[SkipReason], Counter[ReportPeriod]]:
+    """Add ``prior``'s facts that are taken to this report: the facts taken, how many were
+    skipped by reason, and how many of those were in each of ``prior``'s other periods."""
     taken: list[Fact] = []
-    # The table rows the prior period is drawn for: those of the numbers and booleans taken, which
-    # come first, so that the other facts in those rows can follow them.
+    skipped: Counter[SkipReason] = Counter()
+    dropped: Counter[ReportPeriod] = Counter()
+    # The table rows the prior period is drawn for: those of the numbers and booleans taken.
     rows: set[tuple[PresentationGroup, frozenset]] = set()
-    for fact in sorted(prior.facts, key=lambda f: not _comparable(f)):
-        if (part := _partOf(fact.period.oim, lined)) is None:
-            dropped[fact.period.reportPeriod] += 1
-            skipped[SkipReason.OTHER_PERIOD] += 1
-            continue
-        if not _comparable(fact) and rows.isdisjoint(_rows(fact)):
-            skipped[SkipReason.NOT_COMPARABLE] += 1
-            continue
-        if fact.isNil:
-            skipped[SkipReason.NIL] += 1
-            continue
-        if any(c.qname not in ours for c in _named(fact)):
-            skipped[SkipReason.NOT_IN_TAXONOMY] += 1
-            continue
-        if _typeOf(ours[fact.concept.qname]) != _typeOf(fact.concept):
-            skipped[SkipReason.OTHER_TYPE] += 1
-            continue
-        try:
-            built = (
-                _onOurTaxonomy(report, fact, ours)
-                .setNamedPeriod(
-                    PRIOR_PERIOD_NAME, at=None if part is PeriodPart.Whole else part
-                )
-                .buildFact()
-            )
-        except InlineReportException as e:
-            skipped[SkipReason.INVALID] += 1
-            _devInfo(results, f"Comparative {fact} from {fileName} not added: {e}")
-            continue
-        if _subject(built) not in thisYears:
-            skipped[SkipReason.NOTHING_CURRENT] += 1
-            continue
-        if not _dimensions(built) and (built.concept, built.value) in unchanged:
-            skipped[SkipReason.UNCHANGED] += 1
-            continue
-        if same := existing.get(built.duplicateKey):
-            inconsistent = any(
-                duplicateClass(s, built) is DuplicateClass.INCONSISTENT for s in same
-            )
-            skipped[
-                SkipReason.CONFLICT if inconsistent else SkipReason.ALREADY_REPORTED
-            ] += 1
-            continue
-        report.addFact(built)
-        taken.append(built)
-        if _comparable(fact):
-            rows.update(_rows(fact))
 
+    def take(fact: Fact) -> bool:
+        outcome = _take(merge, fact, rows, results, fileName)
+        if isinstance(outcome, SkipReason):
+            skipped[outcome] += 1
+            if outcome is SkipReason.OTHER_PERIOD:
+                dropped[fact.period.reportPeriod] += 1
+            return False
+        merge.report.addFact(outcome)
+        taken.append(outcome)
+        return True
+
+    # Numbers and booleans first, so that the other facts in their rows can follow them.
+    for fact in prior.facts:
+        if _comparable(fact) and take(fact):
+            rows.update(_rows(fact))
+    for fact in prior.facts:
+        if not _comparable(fact):
+            take(fact)
+    return taken, skipped, dropped
+
+
+def _take(
+    merge: _Merge,
+    fact: Fact,
+    rows: set[tuple[PresentationGroup, frozenset]],
+    results: ConversionResultsBuilder,
+    fileName: str,
+) -> Fact | SkipReason:
+    """``fact``, from the prior report, built on this one as a comparative, or why it is not
+    taken. ``rows`` are the table rows taken so far."""
+    if (part := _partOf(fact.period.oim, merge.lined)) is None:
+        return SkipReason.OTHER_PERIOD
+    if not _comparable(fact) and rows.isdisjoint(_rows(fact)):
+        return SkipReason.NOT_COMPARABLE
+    if fact.isNil:
+        return SkipReason.NIL
+    if any(c.qname not in merge.ours for c in _named(fact)):
+        return SkipReason.NOT_IN_TAXONOMY
+    if _typeOf(merge.ours[fact.concept.qname]) != _typeOf(fact.concept):
+        return SkipReason.OTHER_TYPE
+    try:
+        built = (
+            _onOurTaxonomy(merge.report, fact, merge.ours)
+            .setNamedPeriod(
+                PRIOR_PERIOD_NAME, at=None if part is PeriodPart.Whole else part
+            )
+            .buildFact()
+        )
+    except InlineReportException as e:
+        _devInfo(results, f"Comparative {fact} from {fileName} not added: {e}")
+        return SkipReason.INVALID
+    this = merge.this
+    if _subject(built) not in this.subjects:
+        return SkipReason.NOTHING_CURRENT
+    if not _dimensions(built) and (built.concept, built.value) in this.unchanged:
+        return SkipReason.UNCHANGED
+    if same := this.existing.get(built.duplicateKey):
+        if any(duplicateClass(s, built) is DuplicateClass.INCONSISTENT for s in same):
+            return SkipReason.CONFLICT
+        return SkipReason.ALREADY_REPORTED
+    return built
+
+
+def _tellReader(
+    merge: _Merge,
+    prior: Report,
+    taken: list[Fact],
+    skipped: Counter[SkipReason],
+    dropped: Counter[ReportPeriod],
+    results: ConversionResultsBuilder,
+    fileName: str,
+) -> None:
+    """What the merge did, for the reader."""
+    report, lined = merge.report, merge.lined
+    current = report.defaultPeriod
+    theirs = prior.taxonomy
     if theirs.entryPointSet != report.taxonomy.entryPointSet:
         results.addMessage(
             f"{fileName} is on taxonomy {describeEntryPointSet(theirs.entryPointSet)}: its "
@@ -239,7 +309,6 @@ def mergePriorReport(
                 MessageType.Conversion,
             )
     _warnOfOtherCurrencies(report, taken, results, fileName)
-    return PriorMerge(len(taken), dict(skipped))
 
 
 def alignToTaxonomy(theirs: Taxonomy, ours: Taxonomy) -> Mapping[QName, Concept]:
@@ -320,19 +389,28 @@ def _checkSameReporter(report: Report, prior: Report) -> None:
         )
 
 
-def _checkNoComparatives(report: Report) -> None:
+def _checkNoComparatives(report: Report, this: _ThisReport) -> None:
     """Comparatives come from the prior report, so this one must not have any already: a prior
-    period, or a duration that overlaps its own or ends where it starts. Other durations, such as
-    baseline and target years, are left alone."""
+    period, or a fact in a duration that overlaps its own or ends where it starts about something
+    it says for its own period (the same concept and dimensions), which is all a comparative can
+    be. Any other fact there, such as a baseline year's, is left alone, whatever its year."""
     current = report.defaultPeriod
-    if report.priorReportPeriod is not None or any(
-        _overlapsOrPrecedes(p.duration, current)
-        for p in report.reportingPeriods
-        if p.duration != current
-    ):
+    comparatives = [
+        f
+        for f in report.facts
+        if (d := f.period.reportPeriod.duration) != current
+        and _overlapsOrPrecedes(d, current)
+        and _subject(f) in this.subjects
+    ]
+    if report.priorReportPeriod is not None or comparatives:
+        example = (
+            f" One of them: {c.concept.qname} for {_days(c.period.reportPeriod.duration)}."
+            if (c := next(iter(comparatives), None))
+            else ""
+        )
         raise InlineReportException(
             f"This report already has comparatives for {_days(current)}, so the prior report "
-            f"cannot add them. Its periods: {_listPeriods(report.reportingPeriods)}."
+            f"cannot add them. Its periods: {_listPeriods(report.reportingPeriods)}.{example}"
         )
 
 
