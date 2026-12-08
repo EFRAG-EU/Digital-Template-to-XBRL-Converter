@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 
 from mireport.exceptions import MIReportException
+from mireport.html_to_xhtml import parseDocument
 from mireport.pdf_converter import (
     BACKENDS_IN_PREFERENCE_ORDER,
     PATH_ENV_VAR,
@@ -482,6 +483,54 @@ class TestPdfToHtmlArgv:
         """Poppler builds without it exit non-zero and print usage; the images
         are inlined afterwards instead."""
         assert "-dataurls" not in run
+
+
+# Shaped like pdf2htmlEX's output: an embedded font, a class using it, and one
+# using the fallback it always defines.
+FONTS_OUTPUT = b"""<!DOCTYPE html><html><head><meta charset=utf-8>
+<style>@font-face{font-family:ff1;src:url('data:application/font-woff;base64,AA==')format("woff");}
+.ff0{font-family:sans-serif;visibility:hidden;}.ff1{font-family:ff1;line-height:0.9;}</style>
+</head><body><div class="t ff1">Text</div></body></html>"""
+
+
+class TestFontsPdf2HtmlExCouldNotRebuild:
+    """When pdf2htmlEX can't map a font's glyphs, the HTML's text is right but
+    would be drawn wrong, so plain fonts are shown instead."""
+
+    def _style(self, backend: PdfConverterBackend, messages: str) -> str:
+        root = parseDocument(FONTS_OUTPUT)
+        backend.adjustOutput(root, messages)
+        return "".join(s.text or "" for s in root.iter("{*}style"))
+
+    def test_fonts_are_dropped_after_the_warning(self) -> None:
+        style = self._style(Pdf2HtmlExBackend(), "Cannot flatten a non-CID font\n")
+        assert "@font-face" not in style
+        assert ".ff1{font-family:sans-serif;line-height:0.9;" in style
+        assert ".ff0{font-family:sans-serif;visibility:hidden;}" in style
+
+    def test_fonts_are_kept_without_it(self) -> None:
+        style = self._style(Pdf2HtmlExBackend(), "Working: 1/1\n")
+        assert "@font-face{font-family:ff1;" in style
+        assert ".ff1{font-family:ff1;" in style
+
+    def test_other_backends_leave_their_output_alone(self) -> None:
+        style = self._style(PdfToHtmlBackend(), "Cannot flatten a non-CID font\n")
+        assert "@font-face" in style
+
+    def test_a_run_passes_on_what_pdf2htmlex_printed(
+        self, monkeypatch: pytest.MonkeyPatch, stubBinaries: dict
+    ) -> None:
+        def fakeRun(args: Any, **kwargs: Any) -> Any:
+            destDir = Path(args[args.index("--dest-dir") + 1])
+            (destDir / args[-1]).write_bytes(FONTS_OUTPUT)
+            return subprocess.CompletedProcess(
+                args, 0, "Working: 1/1\n", "Cannot flatten a non-CID font\n"
+            )
+
+        monkeypatch.setattr(subprocess, "run", fakeRun)
+        root = runConverter(b"%PDF-1.7", binaryPath=str(stubBinaries["pdf2htmlEX"]))
+        style = "".join(s.text or "" for s in root.iter("{*}style"))
+        assert "@font-face" not in style
 
 
 class TestSubprocessKeywords:

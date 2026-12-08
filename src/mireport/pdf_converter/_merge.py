@@ -16,7 +16,9 @@ report's own). Both are handled here, once per annex, so that:
   (``href="#..."``, ``for``, ``aria-describedby`` and friends), is renamed
   unique to this annex (:func:`_renameIds`);
 - the annex's own CSS can never affect anything outside its container, via
-  ``@scope`` (:func:`_wrapCss`).
+  ``@scope`` (:func:`_wrapCss`), and its ``@font-face`` names, which
+  ``@scope`` doesn't confine, are renamed unique to it
+  (:func:`_replaceFontFamilies`).
 
 A third is that pdf2htmlEX wraps its pages in a viewer built to fill the
 browser window, which in a merged report covers the report itself; only the
@@ -35,9 +37,10 @@ specificity alone, and (being unlayered, same as everything else here) simply
 comes later in source order than the report's own ``<style>``.
 
 Known gap: nested rules (``@media``, ``@supports``) are not descended into when
-renaming id selectors, and ``@font-face``/``@keyframes`` names are not renamed
-between annexes. Neither supported converter emits any of these today; if one
-starts to, :func:`_renameIdSelectors` is the place to extend.
+renaming id selectors, and ``@keyframes`` names are not renamed between
+annexes. pdf2htmlEX's keyframes are the same in every document, and neither
+converter puts an id selector in a nested rule; if one starts to,
+:func:`_renameIdSelectors` is the place to extend.
 
 :func:`mergeAnnexesIntoReport` is the other half of this module: it takes the
 finished, already-tagged report (the output of
@@ -55,6 +58,8 @@ from typing import TYPE_CHECKING, NamedTuple
 import tinycss2
 from lxml import etree
 from tinycss2.ast import (
+    AtRule,
+    CurlyBracketsBlock,
     Declaration,
     DimensionToken,
     HashToken,
@@ -68,9 +73,10 @@ from mireport.html_to_xhtml import XHTML_NAMESPACE
 from mireport.pdf_converter._exceptions import PdfConversionError
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Iterator, Sequence
 
     from tinycss2.ast import Node
+
 
 # The class of a merged annex's container, and (through ANNEX_LABELS) of the
 # wrapper normalisation puts round a document set member's body: one name, so
@@ -312,6 +318,61 @@ def _significant(tokens: Sequence[Node]) -> list[Node]:
     return [t for t in tokens if t.type not in ("whitespace", "comment")]
 
 
+def _replaceFontFamilies(
+    cssTexts: Sequence[str],
+    replacement: Callable[[str], str],
+) -> list[str]:
+    """Replace every font family an ``@font-face`` in @cssTexts defines, there
+    and in every ``font-family``/``font`` naming it, with ``replacement(name)``.
+    Only unquoted names are replaced, as pdf2htmlEX writes them.
+    """
+    sheets = [
+        tinycss2.parse_stylesheet(text, skip_comments=False, skip_whitespace=False)
+        for text in cssTexts
+    ]
+    names = {
+        token.value
+        for rules in sheets
+        for rule in rules
+        if _isFontFace(rule)
+        for token in _fontFamilyTokens(rule.content or [])
+    }
+    if not names:
+        return list(cssTexts)
+    for rules in sheets:
+        for rule in rules:
+            if isinstance(rule, (AtRule, QualifiedRule)):
+                for token in _fontFamilyTokens(rule.content or []):
+                    if token.value in names:
+                        token.value = replacement(token.value)
+    return [tinycss2.serialize(rules) for rules in sheets]
+
+
+def _isFontFace(rule: Node) -> bool:
+    return isinstance(rule, AtRule) and rule.lower_at_keyword == "font-face"
+
+
+def _fontFamilyTokens(tokens: list[Node]) -> Iterator[IdentToken]:
+    """The identifiers in each ``font-family`` and ``font`` declaration in
+    @tokens, rules nested in blocks (``@media``) included."""
+    declared: str | None = None
+    inValue = False
+    for token in tokens:
+        if token.type in ("whitespace", "comment"):
+            continue
+        if isinstance(token, CurlyBracketsBlock):
+            yield from _fontFamilyTokens(token.content)
+            declared, inValue = None, False
+        elif token == ":" and declared in ("font-family", "font"):
+            inValue = True
+        elif token == ";":
+            declared, inValue = None, False
+        elif inValue and isinstance(token, IdentToken):
+            yield token
+        else:
+            declared = token.lower_value if isinstance(token, IdentToken) else None
+
+
 def _wrapCss(cssTexts: Sequence[str], *, anchorId: str, idMap: dict[str, str]) -> str:
     """Combine @cssTexts into one stylesheet, isolated to @anchorId.
 
@@ -333,8 +394,12 @@ def _wrapCss(cssTexts: Sequence[str], *, anchorId: str, idMap: dict[str, str]) -
     sizes in points but with its numbers for pixels at real size, 4/3 too big,
     so ``zoom`` scales the pages back.
     """
+    # A font face is not confined by @scope, and pdf2htmlEX names its fonts
+    # ff1, ff2, ... in every document, so unrenamed, the last annex's fonts
+    # would draw every annex's text, with the wrong glyphs.
+    fontsRenamed = _replaceFontFamilies(cssTexts, lambda name: f"{anchorId}-{name}")
     body = "\n".join(
-        _renameIdSelectors(text, idMap) for text in cssTexts if text.strip()
+        _renameIdSelectors(text, idMap) for text in fontsRenamed if text.strip()
     )
     reset = (
         f"#{anchorId} {{ all: revert; }}\n"

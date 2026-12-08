@@ -141,7 +141,7 @@ def runConverter(
 
         argv = backend.argv(binary, inputPath=inputPath, workingDir=working)
         try:
-            subprocess.run(
+            run = subprocess.run(
                 argv,
                 capture_output=True,
                 stdin=subprocess.DEVNULL,
@@ -177,5 +177,6 @@ def runConverter(
             root = parseDocument(outputPath.read_bytes())
         except XhtmlError as e:
             raise PdfConversionError(e.about("Converted PDF output")) from e
+        backend.adjustOutput(root, f"{run.stdout}\n{run.stderr}")
         inlineLocalResources(root, working)
         return root
