@@ -250,6 +250,7 @@ def test_reports_given_the_wrong_way_round_or_twice_say_so(
 
 YEAR_ENTRY_POINT = "test://synthetic/baseline-year"
 YEAR = qname("YearAxis")
+MOVED = "2022-01-01T00:00:00/2023-01-01T00:00:00"
 
 
 @pytest.fixture
@@ -264,6 +265,7 @@ def yearAxis(register_taxonomy: Callable[[dict[str, Any]], Taxonomy]) -> None:
                 YEAR: concept("Year [Axis]", dimension=True),
                 qname("ReportingYear"): concept("Reporting year", abstract=True),
                 qname("BaselineYear"): concept("Baseline year", abstract=True),
+                qname("TargetYear"): concept("Target year", abstract=True),
                 qname("YearCube"): concept("Year cube", hypercube=True),
             },
             presentation={
@@ -280,8 +282,14 @@ def yearAxis(register_taxonomy: Callable[[dict[str, Any]], Taxonomy]) -> None:
                 "_defaults": {YEAR: qname("ReportingYear")},
                 ROLE: {
                     qname("YearCube"): cube(
-                        [qname("Emissions")],
-                        {YEAR: [qname("ReportingYear"), qname("BaselineYear")]},
+                        [qname("Emissions"), qname("Headcount")],
+                        {
+                            YEAR: [
+                                qname("ReportingYear"),
+                                qname("BaselineYear"),
+                                qname("TargetYear"),
+                            ]
+                        },
                     )
                 },
             },
@@ -421,14 +429,18 @@ def test_a_figure_only_for_the_year_before_stays_and_the_prior_reports_is_left_o
 ):
     """Headcount this report gives for the year before but not for its own: there is nothing to
     compare it with, so it is not a comparative. It stays as it is. The prior report's headcount
-    is left out for the same reason, with no warning that it differs: neither is shown beside
-    this report's own figures."""
+    is left out for the same reason, but that it differs is a warning, as for a baseline."""
     current = _thisYearsReport(_emissions("100"), _headcount("40", PRIOR))
     prior = _lastYearsReport(_emissions("90", PRIOR), _headcount("45", PRIOR))
     results, merged = _merge(current, prior)
     assert merged.taken == 1
     assert merged.skipped == {SkipReason.NOTHING_CURRENT: 1}
-    assert not _messages(results, Severity.WARNING)
+    assert _messages(results, Severity.WARNING) == [
+        (
+            f"Headcount for 2024-01-01 – 2024-12-31 differs from {FILE}: 40 in this report, 45 "
+            "there."
+        )
+    ]
     assert _everyFact(current) == [
         (PRIOR, PeriodRole.OTHER, "Headcount", 40),
         (PRIOR, PeriodRole.PRIOR, "Emissions", 90),
@@ -447,6 +459,162 @@ def test_a_baseline_does_not_hide_a_comparative_in_the_same_year() -> None:
         InlineReportException, match="One of them: .*Emissions for 2024"
     ):
         _merge(current, _lastYearsReport(_emissions("90", PRIOR)))
+
+
+# What both reports say about other years: baselines and targets.
+#
+# Outside what this report says for its own period, the two reports should agree from one year to
+# the next. A baseline or target that is restated, or moved to another year, is a warning: there can
+# be good reason, but it should never pass unnoticed. One that last year's report gave for a year
+# other than its own and this report leaves out is news.
+
+
+def _target(value: str, period: str = TARGET) -> dict[str, Any]:
+    """Emissions in a target year, under the target member."""
+    return fact(
+        qname("Emissions"), value, period=period, dimensions={YEAR: qname("TargetYear")}
+    )
+
+
+def _otherYearsMessages(results: ConversionResultsBuilder) -> list[str]:
+    """Every message about baselines and targets: restated, moved or dropped."""
+    return [
+        str(m.messageText)
+        for m in results.messages
+        if any(
+            words in str(m.messageText)
+            for words in (
+                " differs from ",
+                " in this report: ",
+                " but not in this report",
+            )
+        )
+    ]
+
+
+@pytest.mark.usefixtures("yearAxis")
+def test_an_unchanged_baseline_and_target_say_nothing() -> None:
+    current = _thisYearsReport(
+        _emissions("100"), _baseline("70", BASELINE), _target("50")
+    )
+    prior = _lastYearsReport(
+        _emissions("90", PRIOR), _baseline("70", BASELINE), _target("50")
+    )
+    results, _ = _merge(current, prior)
+    assert not _otherYearsMessages(results)
+
+
+@pytest.mark.usefixtures("yearAxis")
+def test_a_restated_baseline_is_a_warning() -> None:
+    """The same baseline year, a different figure."""
+    current = _thisYearsReport(_emissions("100"), _baseline("70", BASELINE))
+    prior = _lastYearsReport(_emissions("90", PRIOR), _baseline("65", BASELINE))
+    results, _ = _merge(current, prior)
+    assert _messages(results, Severity.WARNING) == [
+        (
+            f"Emissions [Baseline year] for 2020-01-01 – 2020-12-31 differs from {FILE}: 70 in "
+            "this report, 65 there."
+        )
+    ]
+
+
+@pytest.mark.usefixtures("yearAxis")
+def test_a_restated_target_is_a_warning() -> None:
+    current = _thisYearsReport(_emissions("100"), _target("55"))
+    prior = _lastYearsReport(_emissions("90", PRIOR), _target("50"))
+    results, _ = _merge(current, prior)
+    assert _messages(results, Severity.WARNING) == [
+        (
+            f"Emissions [Target year] for 2030-01-01 – 2030-12-31 differs from {FILE}: 55 in "
+            "this report, 50 there."
+        )
+    ]
+
+
+@pytest.mark.usefixtures("yearAxis")
+def test_a_baseline_within_its_rounding_is_unchanged() -> None:
+    """70 to the nearest unit and 70.4 to one place agree (duplicateClass: consistent)."""
+    current = _thisYearsReport(_emissions("100"), _baseline("70", BASELINE))
+    precise = _baseline("70.4", BASELINE)
+    precise["decimals"] = 1
+    prior = _lastYearsReport(_emissions("90", PRIOR), precise)
+    results, _ = _merge(current, prior)
+    assert not _otherYearsMessages(results)
+
+
+@pytest.mark.usefixtures("yearAxis")
+def test_a_moved_baseline_year_is_one_warning() -> None:
+    """A new base year is said once, as a move of every figure in it: not as new figures and
+    dropped ones."""
+
+    def headcount(value: str, period: str) -> dict[str, Any]:
+        return fact(
+            qname("Headcount"),
+            value,
+            period=period,
+            dimensions={YEAR: qname("BaselineYear")},
+        )
+
+    current = _thisYearsReport(
+        _emissions("100"), _baseline("70", MOVED), headcount("30", MOVED)
+    )
+    prior = _lastYearsReport(
+        _emissions("90", PRIOR), _baseline("70", BASELINE), headcount("30", BASELINE)
+    )
+    results, _ = _merge(current, prior)
+    assert _otherYearsMessages(results) == [
+        (
+            f"Figures for 2020-01-01 – 2020-12-31 in {FILE} are for 2022-01-01 – 2022-12-31 "
+            "in this report: Emissions [Baseline year], Headcount [Baseline year]."
+        )
+    ]
+    assert _messages(results, Severity.WARNING) == _otherYearsMessages(results)
+
+
+@pytest.mark.usefixtures("yearAxis")
+def test_a_dropped_target_is_news() -> None:
+    """Met, retired or quietly abandoned: the reader is told, not warned."""
+    current = _thisYearsReport(_emissions("100"))
+    prior = _lastYearsReport(_emissions("90", PRIOR), _target("50"))
+    results, _ = _merge(current, prior)
+    assert not _messages(results, Severity.WARNING)
+    assert _otherYearsMessages(results) == [
+        (
+            f"Emissions [Target year] for 2030-01-01 – 2030-12-31 is in {FILE} but not in this "
+            "report."
+        )
+    ]
+
+
+@pytest.mark.usefixtures("yearAxis")
+def test_a_baseline_in_the_year_before_is_compared_with_the_prior_reports_own() -> None:
+    """The prior report set the target with its own year as the baseline (#435): this report's
+    baseline for that year should be the same figure."""
+    current = _thisYearsReport(_emissions("100"), _baseline("70", PRIOR))
+    prior = _lastYearsReport(_emissions("90", PRIOR), _baseline("65", PRIOR))
+    results, _ = _merge(current, prior)
+    assert _messages(results, Severity.WARNING) == [
+        (
+            f"Emissions [Baseline year] for 2024-01-01 – 2024-12-31 differs from {FILE}: 70 in "
+            "this report, 65 there."
+        )
+    ]
+
+
+def test_comparatives_are_not_compared() -> None:
+    """This report's own figures change from last year's: that is what comparatives show."""
+    results, _ = _merge(_report(_revenue("100")), _report(_revenue("90", PRIOR)))
+    assert not _otherYearsMessages(results)
+
+
+@pytest.mark.usefixtures("yearAxis")
+def test_a_prior_report_with_nothing_for_other_years_says_nothing() -> None:
+    """Last year's own figures that this report does not give again are not "dropped": they are
+    last year's, not a baseline or target this report should repeat."""
+    current = _thisYearsReport(_emissions("100"))
+    prior = _lastYearsReport(_emissions("90", PRIOR), _headcount("45", PRIOR))
+    results, _ = _merge(current, prior)
+    assert not _otherYearsMessages(results)
 
 
 def test_only_the_lined_up_duration_is_taken_and_the_rest_named() -> None:
