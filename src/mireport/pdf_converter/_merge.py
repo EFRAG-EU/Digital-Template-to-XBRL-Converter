@@ -18,6 +18,10 @@ report's own). Both are handled here, once per annex, so that:
 - the annex's own CSS can never affect anything outside its container, via
   ``@scope`` (:func:`_wrapCss`).
 
+A third is that pdf2htmlEX wraps its pages in a viewer built to fill the
+browser window, which in a merged report covers the report itself; only the
+pages are kept (:func:`_dropViewer`).
+
 Isolation the other way round — keeping the *report's* own CSS from reaching
 into a merged annex — is handled here too, rather than by touching the
 report's stylesheet at all: an unlayered, id-prefixed reset is emitted ahead of
@@ -50,7 +54,14 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import tinycss2
 from lxml import etree
-from tinycss2.ast import HashToken, QualifiedRule
+from tinycss2.ast import (
+    Declaration,
+    DimensionToken,
+    HashToken,
+    IdentToken,
+    LiteralToken,
+    QualifiedRule,
+)
 
 from mireport.filesupport import FilelikeAndFileName
 from mireport.html_to_xhtml import XHTML_NAMESPACE
@@ -59,11 +70,16 @@ from mireport.pdf_converter._exceptions import PdfConversionError
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from tinycss2.ast import Node
+
 # The class of a merged annex's container, and (through ANNEX_LABELS) of the
 # wrapper normalisation puts round a document set member's body: one name, so
 # an annex is recognisable (and, e.g., selectable by a future print stylesheet)
 # whichever code wrapped it.
 ANNEX_CLASS = "pdf-annex"
+
+# Added to a pdf2htmlEX page wider than it is tall, so it prints landscape.
+LANDSCAPE_CLASS = "pdf-annex-landscape"
 
 # Attributes whose value (or, for the first, only when it starts with "#") is
 # a same-document id reference that must follow an id it points to when that
@@ -77,6 +93,13 @@ _ID_REF_ATTRIBUTES = (
     "aria-owns",
     "aria-controls",
     "aria-activedescendant",
+)
+
+
+# The XHTML Strict elements an HTML parser knows have no end tag, and so the
+# only ones it reads correctly when self-closed.
+_VOID_ELEMENTS = frozenset(
+    {"area", "base", "br", "col", "hr", "img", "input", "link", "meta", "param"}
 )
 
 
@@ -121,11 +144,53 @@ def buildMergedAnnex(root: etree._Element, *, index: int, label: str) -> MergedA
         collide with each other.
     """
     anchorId = f"pdf-annex-{index}"
+    _dropViewer(root)
     idMap = _renameIds(root, prefix=f"{anchorId}-")
     cssTexts = _extractStyles(root)
+    _markLandscapePages(root, cssTexts)
     headCss = _wrapCss(cssTexts, anchorId=anchorId, idMap=idMap)
     body = _extractBody(root, anchorId=anchorId)
     return MergedAnnex(anchor_id=anchorId, label=label, body=body, head_css=headCss)
+
+
+def _dropViewer(root: etree._Element) -> None:
+    """Take the pages in @root out of pdf2htmlEX's document viewer.
+
+    Its stock template puts the pages in ``#page-container``, a scroller
+    absolutely positioned to fill the browser window, beside an outline
+    ``#sidebar`` and a loading indicator. Merged into a report, that container
+    is positioned against the report's top-left corner and draws over it. So
+    the pages take the container's place and the rest goes. The viewer's CSS
+    rules stay but match nothing. pdftohtml's output has none of these.
+    """
+    for element in root.xpath(
+        "//*[@id='sidebar' or contains(concat(' ', @class, ' '), ' loading-indicator ')]"
+    ):
+        del element[:]
+        element.text = None
+        _replaceWithChildren(element)
+    for element in root.xpath("//*[@id='page-container']"):
+        _replaceWithChildren(element)
+
+
+def _replaceWithChildren(element: etree._Element) -> None:
+    """Put @element's content where @element is, text and tail included."""
+    parent = element.getparent()
+    assert parent is not None
+    children = list(element)
+    # Text with no element of its own joins whatever comes before it.
+    before = element.text or ""
+    if children:
+        children[-1].tail = (children[-1].tail or "") + (element.tail or "") or None
+    else:
+        before += element.tail or ""
+    if before:
+        if (previous := element.getprevious()) is not None:
+            previous.tail = (previous.tail or "") + before
+        else:
+            parent.text = (parent.text or "") + before
+    index = parent.index(element)
+    parent[index : index + 1] = children
 
 
 def _renameIds(root: etree._Element, *, prefix: str) -> dict[str, str]:
@@ -206,6 +271,47 @@ def _renameIdSelectors(cssText: str, idMap: dict[str, str]) -> str:
     return tinycss2.serialize(rules) if changed else cssText
 
 
+def _markLandscapePages(root: etree._Element, cssTexts: Sequence[str]) -> None:
+    """Add :data:`LANDSCAPE_CLASS` to each pdf2htmlEX page (``.pf``) in @root
+    wider than it is tall, to print on landscape paper. A page's size is in
+    its ``wN`` and ``hN`` classes (:func:`_pageSizeClasses`)."""
+    sizeClasses = _pageSizeClasses(cssTexts)
+    for page in root.xpath("//*[contains(concat(' ', @class, ' '), ' pf ')]"):
+        classes = page.get("class", "").split()
+        size = dict(sizeClasses[c] for c in classes if c in sizeClasses)
+        if size.get("width", 0) > size.get("height", 0):
+            page.set("class", " ".join([*classes, LANDSCAPE_CLASS]))
+
+
+def _pageSizeClasses(cssTexts: Sequence[str]) -> dict[str, tuple[str, float]]:
+    """pdf2htmlEX's page width and height classes, e.g.
+    ``.w0{width:793.919802px;}``: each class name, with the property it sets
+    and its size in pixels. Only top-level (screen) rules are read; pdf2htmlEX
+    gives the same sizes again in pt inside ``@media print``."""
+    sizeClasses: dict[str, tuple[str, float]] = {}
+    for text in cssTexts:
+        for rule in tinycss2.parse_stylesheet(text, skip_whitespace=True):
+            if not isinstance(rule, QualifiedRule):
+                continue
+            declarations = tinycss2.parse_declaration_list(
+                rule.content, skip_comments=True, skip_whitespace=True
+            )
+            match _significant(rule.prelude), declarations:
+                case (
+                    [LiteralToken(value="."), IdentToken(value=name)],
+                    [Declaration(lower_name="width" | "height" as dimension) as size],
+                ):
+                    match _significant(size.value):
+                        case [DimensionToken(lower_unit="px", value=pixels)]:
+                            sizeClasses.setdefault(name, (dimension, pixels))
+    return sizeClasses
+
+
+def _significant(tokens: Sequence[Node]) -> list[Node]:
+    """@tokens without whitespace and comments."""
+    return [t for t in tokens if t.type not in ("whitespace", "comment")]
+
+
 def _wrapCss(cssTexts: Sequence[str], *, anchorId: str, idMap: dict[str, str]) -> str:
     """Combine @cssTexts into one stylesheet, isolated to @anchorId.
 
@@ -220,6 +326,12 @@ def _wrapCss(cssTexts: Sequence[str], *, anchorId: str, idMap: dict[str, str]) -
     matching annex markup at all, since everything else the report defines is
     scoped to classes (``.page``, ``.fact``, ``.toc-*``, ...) an annex never
     has. See the module docstring for why this is not a ``@layer``.
+
+    Last, pdf2htmlEX's pages (``.pf``) are spaced and shadowed on screen like
+    the report's own ``.page``, rather than in pdf2htmlEX's darker style, and
+    printed on A4 like them, one page to a sheet. pdf2htmlEX's print CSS gives
+    sizes in points but with its numbers for pixels at real size, 4/3 too big,
+    so ``zoom`` scales the pages back.
     """
     body = "\n".join(
         _renameIdSelectors(text, idMap) for text in cssTexts if text.strip()
@@ -229,7 +341,19 @@ def _wrapCss(cssTexts: Sequence[str], *, anchorId: str, idMap: dict[str, str]) -
         f"#{anchorId} a, #{anchorId} a:link, #{anchorId} a:visited, "
         f"#{anchorId} a:hover {{ all: revert; }}\n"
     )
-    return f"{reset}@scope (#{anchorId}) {{\n{body}\n}}\n"
+    pages = (
+        "@media screen {\n"
+        f"#{anchorId} .pf {{ margin: 10mm auto; box-shadow: 0 0 5px rgba(0, 0, 0, 0.1); }}\n"
+        f"body.theme-dark #{anchorId} .pf {{ box-shadow: 0 0 8px rgba(0, 0, 0, 0.4); }}\n"
+        "}\n"
+        "@media print {\n"
+        f"#{anchorId} .pf {{ zoom: 0.75; page: pdf-annex-portrait; }}\n"
+        f"#{anchorId} .pf.{LANDSCAPE_CLASS} {{ page: pdf-annex-landscape; }}\n"
+        "}\n"
+        "@page pdf-annex-portrait { size: A4 portrait; margin: 0; }\n"
+        "@page pdf-annex-landscape { size: A4 landscape; margin: 0; }\n"
+    )
+    return f"{reset}@scope (#{anchorId}) {{\n{body}\n}}\n{pages}"
 
 
 def _extractBody(root: etree._Element, *, anchorId: str) -> etree._Element:
@@ -245,6 +369,25 @@ def _extractBody(root: etree._Element, *, anchorId: str) -> etree._Element:
             wrapper.append(child)
     etree.cleanup_namespaces(wrapper)
     return wrapper
+
+
+def _keepEmptyElementsOpen(root: etree._Element) -> None:
+    """Give every empty, non-void XHTML element in @root empty text, so that
+    lxml writes ``<div></div>`` rather than ``<div/>``.
+
+    The merged report is an ``.html`` file with an HTML doctype, so a browser
+    opening it parses it as HTML, where ``<div/>`` is only a start tag: every
+    sibling after it ends up inside it. pdf2htmlEX ends each page with an empty
+    ``<div class="pi">``, so each page would be nested inside the one before
+    it.
+    """
+    for element in root.iter(f"{{{XHTML_NAMESPACE}}}*"):
+        if (
+            element.text is None
+            and len(element) == 0
+            and etree.QName(element).localname not in _VOID_ELEMENTS
+        ):
+            element.text = ""
 
 
 def mergeAnnexesIntoReport(
@@ -322,6 +465,7 @@ def mergeAnnexesIntoReport(
         link.set("href", f"#{annex.anchor_id}")
         link.text = annex.label
 
+    _keepEmptyElementsOpen(root)
     merged = etree.tostring(tree, encoding="unicode", doctype=tree.docinfo.doctype)
     return FilelikeAndFileName(
         fileContent=merged.encode("UTF-8"), filename=report.filename

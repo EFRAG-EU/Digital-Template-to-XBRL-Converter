@@ -67,7 +67,12 @@ class Pdf2HtmlExBackend(PdfConverterBackend):
     # Deliberately no --quiet: pdf2htmlEX 0.14.8 has no such option and exits
     # non-zero on an unknown one, which would fail every single conversion. Its
     # progress output goes to the captured stdout and is discarded anyway.
+    #
+    # --zoom 4/3 shows pages at their real size: unzoomed, a PDF point (1/72in)
+    # becomes a CSS pixel (1/96in). Print sizes are in points, so unchanged.
     FLAGS = (
+        "--zoom",
+        "1.333333",
         "--embed-css",
         "1",
         "--embed-font",

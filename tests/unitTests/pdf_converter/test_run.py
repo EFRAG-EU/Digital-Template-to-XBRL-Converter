@@ -446,6 +446,7 @@ class TestPdf2HtmlExArgv:
         """Guards against another invented flag. This list was checked against
         pdf2htmlEX 0.14.8 --help; anything new must be too."""
         known = {
+            "--zoom",
             "--embed-css",
             "--embed-font",
             "--embed-image",
