@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from lxml import etree
 
-from mireport.pdf_converter._merge import replaceFontFamilies
+from mireport.pdf_converter._fonts import standInFonts
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -117,8 +117,8 @@ class Pdf2HtmlExBackend(PdfConverterBackend):
         ]
 
     def adjustOutput(self, root: etree._Element, messages: str) -> None:
-        """When pdf2htmlEX could not rebuild a font, show every font as plain
-        ``sans-serif`` instead of its own.
+        """When pdf2htmlEX could not rebuild a font, show every font in a
+        stand-in instead of its own (:mod:`mireport.pdf_converter._fonts`).
 
         "Cannot flatten a non-CID font" means a font the PDF calls CID-keyed
         holds an ordinary CFF font, which pdf2htmlEX cannot map; its text, right
@@ -127,14 +127,10 @@ class Pdf2HtmlExBackend(PdfConverterBackend):
         """
         if _NOT_FLATTENED not in messages:
             return
-        L.warning("pdf2htmlEX could not rebuild a font; showing plain fonts instead")
+        L.warning("pdf2htmlEX could not rebuild a font; showing stand-in fonts instead")
         styles = list(root.iter("{*}style"))
-        plain = replaceFontFamilies(
-            [style.text or "" for style in styles],
-            lambda _: "sans-serif",
-            keepFontFaces=False,
-        )
-        for style, text in zip(styles, plain, strict=True):
+        standIns = standInFonts([style.text or "" for style in styles])
+        for style, text in zip(styles, standIns, strict=True):
             style.text = text
 
 

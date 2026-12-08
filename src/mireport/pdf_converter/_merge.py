@@ -18,7 +18,7 @@ report's own). Both are handled here, once per annex, so that:
 - the annex's own CSS can never affect anything outside its container, via
   ``@scope`` (:func:`_wrapCss`), and its ``@font-face`` names, which
   ``@scope`` doesn't confine, are renamed unique to it
-  (:func:`replaceFontFamilies`).
+  (:func:`_replaceFontFamilies`).
 
 A third is that pdf2htmlEX wraps its pages in a viewer built to fill the
 browser window, which in a merged report covers the report itself; only the
@@ -318,16 +318,13 @@ def _significant(tokens: Sequence[Node]) -> list[Node]:
     return [t for t in tokens if t.type not in ("whitespace", "comment")]
 
 
-def replaceFontFamilies(
+def _replaceFontFamilies(
     cssTexts: Sequence[str],
     replacement: Callable[[str], str],
-    *,
-    keepFontFaces: bool = True,
 ) -> list[str]:
     """Replace every font family an ``@font-face`` in @cssTexts defines, there
     and in every ``font-family``/``font`` naming it, with ``replacement(name)``.
-    Without @keepFontFaces, the ``@font-face`` rules are dropped. Only unquoted
-    names are replaced, as pdf2htmlEX writes them.
+    Only unquoted names are replaced, as pdf2htmlEX writes them.
     """
     sheets = [
         tinycss2.parse_stylesheet(text, skip_comments=False, skip_whitespace=False)
@@ -342,8 +339,6 @@ def replaceFontFamilies(
     }
     if not names:
         return list(cssTexts)
-    if not keepFontFaces:
-        sheets = [[rule for rule in rules if not _isFontFace(rule)] for rules in sheets]
     for rules in sheets:
         for rule in rules:
             if isinstance(rule, (AtRule, QualifiedRule)):
@@ -402,7 +397,7 @@ def _wrapCss(cssTexts: Sequence[str], *, anchorId: str, idMap: dict[str, str]) -
     # A font face is not confined by @scope, and pdf2htmlEX names its fonts
     # ff1, ff2, ... in every document, so unrenamed, the last annex's fonts
     # would draw every annex's text, with the wrong glyphs.
-    fontsRenamed = replaceFontFamilies(cssTexts, lambda name: f"{anchorId}-{name}")
+    fontsRenamed = _replaceFontFamilies(cssTexts, lambda name: f"{anchorId}-{name}")
     body = "\n".join(
         _renameIdSelectors(text, idMap) for text in fontsRenamed if text.strip()
     )

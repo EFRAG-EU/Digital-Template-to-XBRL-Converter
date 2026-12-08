@@ -505,7 +505,7 @@ class TestFontsPdf2HtmlExCouldNotRebuild:
     def test_fonts_are_dropped_after_the_warning(self) -> None:
         style = self._style(Pdf2HtmlExBackend(), "Cannot flatten a non-CID font\n")
         assert "@font-face" not in style
-        assert ".ff1{font-family:sans-serif;line-height:0.9;}" in style
+        assert ".ff1{font-family:sans-serif;line-height:0.9;" in style
         assert ".ff0{font-family:sans-serif;visibility:hidden;}" in style
 
     def test_fonts_are_kept_without_it(self) -> None:
