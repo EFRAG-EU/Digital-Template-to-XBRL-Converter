@@ -83,6 +83,18 @@ def _inlineAnchorContent(root: etree._Element) -> None:
             div.tag = clarkName("span")
 
 
+def _dropUnusableMeta(root: etree._Element) -> None:
+    """Remove <meta> elements the schema cannot accept.
+
+    ``<meta charset="utf-8">`` is HTML5-only; stripping the attribute leaves a
+    bare ``<meta/>``, and the schema requires ``content`` on every meta. Nothing
+    is lost by dropping it — the encoding is carried by the XML declaration.
+    """
+    for meta in descendants(root, "meta"):
+        if meta.get("content") is None:
+            removeKeepingTail(meta)
+
+
 def _ensureHead(root: etree._Element) -> etree._Element:
     if (head := root.find(clarkName("head"))) is None:
         head = etree.Element(clarkName("head"))
@@ -105,6 +117,19 @@ def _hoistStyles(root: etree._Element) -> None:
         removeKeepingTail(style)
         style.tail = None
         head.append(style)
+
+
+def _repairHead(root: etree._Element, title: str) -> None:
+    """Ensure a <head> exists and has at least one child the schema permits.
+
+    The schema requires one of script/style/meta/link/object/title/base. Once
+    <meta charset> has been stripped, a pdf2htmlEX head can be left empty.
+    """
+    head = _ensureHead(root)
+    if head.find(clarkName("title")) is None:
+        titleElement = etree.Element(clarkName("title"))
+        titleElement.text = title
+        head.insert(0, titleElement)
 
 
 def _wrapBodyContent(root: etree._Element, wrapperClass: str) -> None:
@@ -134,31 +159,6 @@ def _wrapBodyContent(root: etree._Element, wrapperClass: str) -> None:
         body.remove(child)
         wrapper.append(child)
     body.append(wrapper)
-
-
-def _dropUnusableMeta(root: etree._Element) -> None:
-    """Remove <meta> elements the schema cannot accept.
-
-    ``<meta charset="utf-8">`` is HTML5-only; stripping the attribute leaves a
-    bare ``<meta/>``, and the schema requires ``content`` on every meta. Nothing
-    is lost by dropping it — the encoding is carried by the XML declaration.
-    """
-    for meta in descendants(root, "meta"):
-        if meta.get("content") is None:
-            removeKeepingTail(meta)
-
-
-def _repairHead(root: etree._Element, title: str) -> None:
-    """Ensure a <head> exists and has at least one child the schema permits.
-
-    The schema requires one of script/style/meta/link/object/title/base. Once
-    <meta charset> has been stripped, a pdf2htmlEX head can be left empty.
-    """
-    head = _ensureHead(root)
-    if head.find(clarkName("title")) is None:
-        titleElement = etree.Element(clarkName("title"))
-        titleElement.text = title
-        head.insert(0, titleElement)
 
 
 def _hasIxContent(root: etree._Element) -> bool:
