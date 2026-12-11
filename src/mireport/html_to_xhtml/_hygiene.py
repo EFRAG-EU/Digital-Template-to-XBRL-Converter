@@ -2,7 +2,8 @@
 annex from pdf2htmlEX or pdftohtml, or a Word text block from mammoth.
 
 Each removes or repairs something XHTML Strict rejects, or script that it
-allows but that must not travel in a report.
+allows but that must not travel in a report. :func:`makeElementsStrict` runs
+them all, so both pipelines always apply the same rules.
 """
 
 from __future__ import annotations
@@ -21,7 +22,28 @@ from mireport.html_to_xhtml._tree import (
 )
 
 
-def stripScripts(root: etree._Element) -> None:
+def makeElementsStrict(root: etree._Element) -> None:
+    """Make every element in @root XHTML Strict, in place, or refuse.
+
+    Strip, then modify, then filter: script and the attributes the schema
+    rejects go first, so nothing later works on them; then what has an exact
+    Strict form is rewritten; last, whatever is still not Strict is refused,
+    so the check sees the final result.
+
+    :raises XhtmlError: if an element is not XHTML Strict, or is Strict but has
+        no place in a report.
+    """
+    # Strip
+    _stripScripts(root)
+    _stripScripting(root)
+    _stripInvalidAttributes(root)
+    # Modify
+    _modifyElements(root)
+    # Filter
+    _rejectUnknownElements(root)
+
+
+def _stripScripts(root: etree._Element) -> None:
     """Remove every <script> element.
 
     Whatever it came from, this HTML becomes part of a financial report that
@@ -39,7 +61,7 @@ def stripScripts(root: etree._Element) -> None:
 
 
 # An event handler attribute and a javascript: URL are both valid XHTML Strict,
-# so neither stripInvalidAttributes (schema errors) nor rejectUnknownElements
+# so neither _stripInvalidAttributes (schema errors) nor _rejectUnknownElements
 # (elements) would ever catch them. Arelle's own detector enumerates the
 # handlers as HTML_EVENT_HANDLER_ATTRIBUTES, as do the ESEF and ROS filing
 # rules; XHTML Strict defines no other attribute beginning "on", so the prefix
@@ -73,7 +95,7 @@ def _isScriptingUri(value: str) -> bool:
     return collapsed.startswith(_SCRIPTING_SCHEMES)
 
 
-def stripScripting(root: etree._Element) -> None:
+def _stripScripting(root: etree._Element) -> None:
     """Remove the script that is not a <script> element.
 
     For a PDF this is preventive: neither converter emits a handler or a
@@ -115,7 +137,7 @@ _PRESENTATIONAL_ATTRIBUTES = frozenset(
 _DATA_ATTRIBUTE_PREFIX = "data-"
 
 
-def stripInvalidAttributes(root: etree._Element) -> None:
+def _stripInvalidAttributes(root: etree._Element) -> None:
     """Remove attributes the schema does not define.
 
     This costs pdf2htmlEX's page-navigation script the data-page-no hooks it
@@ -146,10 +168,19 @@ def _replaceWithText(element: etree._Element, text: str) -> None:
     removeKeepingTail(element)
 
 
-def translateExactEquivalents(root: etree._Element) -> None:
-    """Rewrite the few elements outside XHTML Strict, or unwanted in a report,
-    that have an exact equivalent, so :func:`rejectUnknownElements` need not
-    refuse them.
+# Attributes XHTML Strict requires, with the value to give one that is missing:
+# "type" on style, which HTML5 made optional, and "alt" on img, which mammoth
+# leaves off an image that has no alt text in Word.
+_REQUIRED_ATTRIBUTES = {
+    "style": ("type", "text/css"),
+    "img": ("alt", ""),
+}
+
+
+def _modifyElements(root: etree._Element) -> None:
+    """Rewrite what has an exact XHTML Strict form, so
+    :func:`_rejectUnknownElements` need not refuse it, and add the attributes
+    the schema requires.
 
     mammoth writes ``<s>`` (Transitional, like ``<strike>``) for struck-through
     text, which becomes a span that looks the same; ``<del>`` would look the
@@ -169,18 +200,6 @@ def translateExactEquivalents(root: etree._Element) -> None:
         if element.get("type") == "checkbox":
             box = _UNCHECKED_BOX if element.get("checked") is None else _CHECKED_BOX
             _replaceWithText(element, box)
-
-
-# Attributes XHTML Strict requires, with the value to give one that is missing:
-# "type" on style, which HTML5 made optional, and "alt" on img, which mammoth
-# leaves off an image that has no alt text in Word.
-_REQUIRED_ATTRIBUTES = {
-    "style": ("type", "text/css"),
-    "img": ("alt", ""),
-}
-
-
-def addRequiredAttributes(root: etree._Element) -> None:
     for localName, (attribute, default) in _REQUIRED_ATTRIBUTES.items():
         for element in descendants(root, localName):
             if element.get(attribute) is None:
@@ -208,7 +227,7 @@ _XHTML_STRICT_ELEMENTS = frozenset(
 # silently re-points every relative URL in the document. Refused rather than
 # stripped because no tool we use emits any of them, so one appearing means the
 # input is not what this module was built for. The one exception is mammoth's
-# <input type="checkbox">, which translateExactEquivalents rewrites first.
+# <input type="checkbox">, which _modifyElements rewrites first.
 _UNWANTED_ELEMENTS = frozenset(
     {
         "base",
@@ -223,7 +242,7 @@ _UNWANTED_ELEMENTS = frozenset(
 )
 
 
-def rejectUnknownElements(root: etree._Element) -> None:
+def _rejectUnknownElements(root: etree._Element) -> None:
     """Refuse to emit a document containing an element we do not recognise.
 
     Three things land here: HTML5 elements no tool we use emits today, other
@@ -246,7 +265,7 @@ def rejectUnknownElements(root: etree._Element) -> None:
     The same reasoning applies to :data:`_UNWANTED_ELEMENTS`, which the schema
     does define, so they are refused here too and named separately. The
     exceptions are the few with an exact equivalent, which
-    :func:`translateExactEquivalents` has already rewritten.
+    :func:`_modifyElements` has already rewritten.
 
     :raises XhtmlError: naming every element that is not XHTML Strict, or is
         Strict but has no place in a report.

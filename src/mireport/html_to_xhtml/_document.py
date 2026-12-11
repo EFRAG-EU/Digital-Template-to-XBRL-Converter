@@ -1,7 +1,7 @@
 """Assembling a whole XHTML document: the head, the body and its ``ix:header``.
 
 Everything here is about a document as a document; the rules for single
-elements are in :mod:`._hygiene` and run here too.
+elements are in :mod:`._hygiene` and run here first.
 """
 
 from __future__ import annotations
@@ -11,14 +11,7 @@ from typing import NamedTuple
 from lxml import etree
 
 from mireport.html_to_xhtml._exceptions import XhtmlError
-from mireport.html_to_xhtml._hygiene import (
-    addRequiredAttributes,
-    rejectUnknownElements,
-    stripInvalidAttributes,
-    stripScripting,
-    stripScripts,
-    translateExactEquivalents,
-)
+from mireport.html_to_xhtml._hygiene import makeElementsStrict
 from mireport.html_to_xhtml._tree import (
     IX_NAMESPACE,
     clarkName,
@@ -196,22 +189,19 @@ def normaliseDocument(
     # failing must always be a warning rather than an exception reaching a
     # request. Anything unforeseen here is still a conversion failure.
     try:
-        stripInvalidAttributes(root)
+        makeElementsStrict(root)
+        # Links
         _convertAnchorNames(root, labels.anchorIdPrefix)
         _inlineAnchorContent(root)
+        # Head
         _dropUnusableMeta(root)
-        stripScripts(root)
-        stripScripting(root)
-        translateExactEquivalents(root)
-        addRequiredAttributes(root)
         _hoistStyles(root)
         _repairHead(root, labels.title)
-        # Wrap first, then insert the header: both end up block-level children
-        # of body, which is what the schema wants.
+        # Body. Wrap first, then insert the header: both end up block-level
+        # children of body, which is what the schema wants.
         _wrapBodyContent(root, labels.wrapperClass)
         if injectIxHeader and not _hasIxContent(root):
             _addHiddenIxHeader(root)
-        rejectUnknownElements(root)
         etree.cleanup_namespaces(root)
     except (ValueError, etree.LxmlError) as e:
         raise XhtmlError(f"could not be turned into XHTML. {e}") from e
