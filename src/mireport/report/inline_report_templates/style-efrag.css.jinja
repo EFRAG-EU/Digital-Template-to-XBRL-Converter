@@ -443,6 +443,38 @@ color: #666;
     margin-right: auto;
 }
 
+/* Headings from a Word document's Title and Heading styles, h2 to h6. Sized
+   for the bubble rather than as report sections; browsers would draw h5 and
+   h6 smaller than body text. */
+.fact-textblock h2,
+.fact-textblock h3,
+.fact-textblock h4,
+.fact-textblock h5,
+.fact-textblock h6 {
+    font-weight: bold;
+    margin: 0.75em 0 0.25em;
+}
+
+.fact-textblock h2 {
+    font-size: 1.4em;
+}
+
+.fact-textblock h3 {
+    font-size: 1.25em;
+}
+
+.fact-textblock h4 {
+    font-size: 1.15em;
+}
+
+.fact-textblock h5 {
+    font-size: 1.1em;
+}
+
+.fact-textblock h6 {
+    font-size: 1.05em;
+}
+
 .fact-textblock::before {
     content: '“'; /* Left quotation mark */
     font-size: 3em;

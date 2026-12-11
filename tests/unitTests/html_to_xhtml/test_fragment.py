@@ -40,6 +40,12 @@ def test_strikethrough_becomes_a_line_through_span():
     )
 
 
+def test_underline_becomes_an_underline_span():
+    assert normaliseFragment("<p>a <u>b</u> c</p>") == (
+        '<p>a <span style="text-decoration:underline">b</span> c</p>'
+    )
+
+
 @pytest.mark.parametrize(
     ("checkbox", "box"),
     [

@@ -7,6 +7,8 @@
 <div class="text-sm text-gray-700 space-y-2">
     <p class="font-medium">Your report contains disclosure fields whose content must be provided as Word documents
         (.docx). Please upload a Word document for each field listed below.</p>
+    <p>Bold, italic, underline, lists, tables and images are kept. For headings, use Word's Title and
+        Heading styles: font sizes set directly on text are not kept.</p>
     {% if upload_filename %}
     <p class="text-xs text-gray-500">Continuing conversion for: <strong>{{ upload_filename }}</strong></p>
     {% endif %}
