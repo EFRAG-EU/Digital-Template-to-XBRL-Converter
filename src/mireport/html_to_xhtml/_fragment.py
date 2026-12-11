@@ -12,7 +12,7 @@ from xml.sax.saxutils import escape
 
 from lxml import etree
 
-from mireport.html_to_xhtml._exceptions import XhtmlError
+from mireport.html_to_xhtml._exceptions import XhtmlError, raisingXhtmlError
 from mireport.html_to_xhtml._hygiene import makeElementsStrict
 from mireport.html_to_xhtml._parse import parseFragment
 from mireport.html_to_xhtml._tree import elementsIn, localNameOf, xhtmlLocalNames
@@ -43,6 +43,7 @@ def _serialiseContent(wrapper: etree._Element) -> str:
     )
 
 
+@raisingXhtmlError
 def normaliseFragment(fragment: str) -> str:
     """Return @fragment as well-formed XHTML Strict, parsed once and serialised
     once, since it goes into the report's template as text.
@@ -53,9 +54,6 @@ def normaliseFragment(fragment: str) -> str:
     if not fragment.strip():
         return ""
     wrapper = parseFragment(fragment)
-    try:
-        makeElementsStrict(wrapper)
-        _rejectDocumentElements(wrapper)
-        return _serialiseContent(wrapper)
-    except (ValueError, etree.LxmlError) as e:
-        raise XhtmlError(f"could not be turned into XHTML. {e}") from e
+    makeElementsStrict(wrapper)
+    _rejectDocumentElements(wrapper)
+    return _serialiseContent(wrapper)

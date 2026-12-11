@@ -10,7 +10,7 @@ from typing import NamedTuple
 
 from lxml import etree
 
-from mireport.html_to_xhtml._exceptions import XhtmlError
+from mireport.html_to_xhtml._exceptions import raisingXhtmlError
 from mireport.html_to_xhtml._hygiene import makeElementsStrict
 from mireport.html_to_xhtml._tree import (
     IX_NAMESPACE,
@@ -168,6 +168,7 @@ def _addHiddenIxHeader(root: etree._Element) -> None:
     body.insert(0, hidden)
 
 
+@raisingXhtmlError
 def normaliseDocument(
     root: etree._Element, labels: DocumentLabels, *, injectIxHeader: bool = True
 ) -> etree._Element:
@@ -183,27 +184,20 @@ def normaliseDocument(
         supplied by the report it joins, not one per source PDF.
     :raises XhtmlError: if @root holds an element that can't be made valid.
     """
-    # Rewriting a foreign document into XHTML is exactly the kind of work that
-    # turns an unexpected input into a raw lxml ValueError, and a converted PDF
-    # failing must always be a warning rather than an exception reaching a
-    # request. Anything unforeseen here is still a conversion failure.
-    try:
-        makeElementsStrict(root)
-        # Links
-        _convertAnchorNames(root, labels.anchorIdPrefix)
-        _inlineAnchorContent(root)
-        # Head
-        _dropUnusableMeta(root)
-        _hoistStyles(root)
-        _repairHead(root, labels.title)
-        # Body. Wrap first, then insert the header: both end up block-level
-        # children of body, which is what the schema wants.
-        _wrapBodyContent(root, labels.wrapperClass)
-        if injectIxHeader and not _hasIxContent(root):
-            _addHiddenIxHeader(root)
-        etree.cleanup_namespaces(root)
-    except (ValueError, etree.LxmlError) as e:
-        raise XhtmlError(f"could not be turned into XHTML. {e}") from e
+    makeElementsStrict(root)
+    # Links
+    _convertAnchorNames(root, labels.anchorIdPrefix)
+    _inlineAnchorContent(root)
+    # Head
+    _dropUnusableMeta(root)
+    _hoistStyles(root)
+    _repairHead(root, labels.title)
+    # Body. Wrap first, then insert the header: both end up block-level
+    # children of body, which is what the schema wants.
+    _wrapBodyContent(root, labels.wrapperClass)
+    if injectIxHeader and not _hasIxContent(root):
+        _addHiddenIxHeader(root)
+    etree.cleanup_namespaces(root)
     return root
 
 

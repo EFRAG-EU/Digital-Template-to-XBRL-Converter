@@ -6,7 +6,7 @@ import codecs
 
 from lxml import etree, html
 
-from mireport.html_to_xhtml._exceptions import XhtmlError
+from mireport.html_to_xhtml._exceptions import XhtmlError, raisingXhtmlError
 from mireport.html_to_xhtml._tree import (
     IX_NAMESPACE,
     XHTML_NAMESPACE,
@@ -55,8 +55,9 @@ def _parseAsXhtml(content: bytes) -> etree._Element | None:
     return root if root.tag == clarkName("html") else None
 
 
-def _parseAsHtml(content: bytes) -> etree._Element:
-    """Recover a document from @content however malformed it is.
+def _parseHtml(content: bytes | str, *, fragment: bool = False) -> etree._Element:
+    """Recover a tree from @content however malformed it is: a whole document,
+    or with @fragment a ``div`` holding it.
 
     Lenient by design: an XML parser rejects a raw ``<`` in script content,
     HTML5's ``<meta charset>`` leaves a childless element the schema forbids,
@@ -66,6 +67,8 @@ def _parseAsHtml(content: bytes) -> etree._Element:
     :raises XhtmlError: if there is no document here at all.
     """
     try:
+        if fragment:
+            return html.fragment_fromstring(content, create_parent="div")
         return html.document_fromstring(content)
     except (etree.ParserError, etree.XMLSyntaxError, ValueError) as e:
         raise XhtmlError(f"could not be parsed as HTML. {e}") from e
@@ -140,6 +143,7 @@ def _moveIntoXhtmlNamespace(root: etree._Element) -> etree._Element:
     return replacement
 
 
+@raisingXhtmlError
 def parseDocument(content: bytes) -> etree._Element:
     """Parse @content, whatever a tool emitted, into a tree in the XHTML
     namespace, ready for :func:`mireport.html_to_xhtml.normaliseDocument`.
@@ -156,11 +160,8 @@ def parseDocument(content: bytes) -> etree._Element:
         raise XhtmlError("was empty.")
     if _isBinary(content):
         raise XhtmlError("is binary (it contains NUL bytes), not HTML.")
-    try:
-        if (root := _parseAsXhtml(content)) is None:
-            root = _moveIntoXhtmlNamespace(_parseAsHtml(content))
-    except (ValueError, etree.LxmlError) as e:
-        raise XhtmlError(f"could not be turned into XHTML. {e}") from e
+    if (root := _parseAsXhtml(content)) is None:
+        root = _moveIntoXhtmlNamespace(_parseHtml(content))
     return root
 
 
@@ -170,9 +171,6 @@ def parseFragment(fragment: str) -> etree._Element:
 
     :raises XhtmlError: if @fragment cannot be parsed as HTML at all.
     """
-    try:
-        wrapper = html.fragment_fromstring(fragment, create_parent="div")
-    except (etree.ParserError, etree.XMLSyntaxError, ValueError) as e:
-        raise XhtmlError(f"could not be parsed as HTML. {e}") from e
+    wrapper = _parseHtml(fragment, fragment=True)
     _namespaceElements(wrapper)
     return wrapper
