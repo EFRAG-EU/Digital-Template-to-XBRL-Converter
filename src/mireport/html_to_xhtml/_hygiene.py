@@ -81,7 +81,7 @@ def addRequiredAttributes(root: etree._Element) -> None:
 
 # Elements outside XHTML Strict that only decorate text, and the decoration a
 # span gives instead.
-_TEXT_DECORATIONS = {"s": "line-through", "strike": "line-through"}
+_TEXT_DECORATIONS = {"s": "line-through", "strike": "line-through", "u": "underline"}
 _CHECKED_BOX = "☒"
 _UNCHECKED_BOX = "☐"
 
@@ -98,8 +98,10 @@ def translateExactEquivalents(root: etree._Element) -> None:
 
     mammoth writes ``<s>`` (Transitional, like ``<strike>``) for struck-through
     text, which becomes a span that looks the same; ``<del>`` would look the
-    same too, but would claim the text was deleted. It writes a Word checkbox as
-    a disabled ``<input type="checkbox">``, which becomes the box character it
+    same too, but would claim the text was deleted. Likewise underlined text,
+    which :mod:`mireport.docx_converter` asks mammoth to keep, as ``<u>``;
+    ``<ins>`` would claim it was inserted. It writes a Word checkbox as a
+    disabled ``<input type="checkbox">``, which becomes the box character it
     shows.
     """
     for localName, line in _TEXT_DECORATIONS.items():

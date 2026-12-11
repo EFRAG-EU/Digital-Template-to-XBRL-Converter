@@ -61,21 +61,27 @@ def wordDocument(
     image: bool = False,
     imageAltText: str = "",
     strikethrough: bool = False,
+    underline: bool = False,
     bookmark: str | None = None,
     checkbox: bool | None = None,
 ) -> bytes:
     """A .docx of one paragraph. A ``paragraphStyle`` is not defined in the document, so mammoth
     warns about it; a ``breakType`` it doesn't support, mammoth warns about and drops. An ``image``
     follows the text, with ``imageAltText`` as its Word alt text. ``strikethrough`` strikes the
-    text through, which mammoth writes as ``<s>``. A ``bookmark`` of that name starts the
-    paragraph, which mammoth writes as an ``<a>`` with the name as its id. A ``checkbox``,
-    ticked or not, is a Word content control before the text, which mammoth writes as an
-    ``<input type="checkbox">``."""
+    text through, which mammoth writes as ``<s>``; ``underline`` underlines it. A ``bookmark`` of
+    that name starts the paragraph, which mammoth writes as an ``<a>`` with the name as its id. A
+    ``checkbox``, ticked or not, is a Word content control before the text, which mammoth writes
+    as an ``<input type="checkbox">``."""
     style = (
         f'<w:pPr><w:pStyle w:val="{paragraphStyle}"/></w:pPr>' if paragraphStyle else ""
     )
     runProperties = "".join(
-        element for element, wanted in (("<w:strike/>", strikethrough),) if wanted
+        element
+        for element, wanted in (
+            ("<w:strike/>", strikethrough),
+            ('<w:u w:val="single"/>', underline),
+        )
+        if wanted
     )
     runStyle = f"<w:rPr>{runProperties}</w:rPr>" if runProperties else ""
     lineBreak = f'<w:br w:type="{breakType}"/>' if breakType else ""

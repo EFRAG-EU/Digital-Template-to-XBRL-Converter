@@ -13,11 +13,18 @@ from typing import IO
 
 import mammoth
 
+# Added to mammoth's default style map. mammoth drops underlining unless told
+# otherwise, since on the web it suggests a link; in a report it is the
+# author's emphasis, so it is kept, as <u>, which mireport makes XHTML Strict.
+_STYLE_MAP = """
+u => u
+"""
+
 
 def convert(docx: IO[bytes], idPrefix: str) -> tuple[str, list[str]]:
     """mammoth's HTML for @docx, every id it writes starting @idPrefix, and its
     messages about it."""
-    result = mammoth.convert_to_html(docx, id_prefix=idPrefix)
+    result = mammoth.convert_to_html(docx, id_prefix=idPrefix, style_map=_STYLE_MAP)
     return result.value, [message.message for message in result.messages]
 
 

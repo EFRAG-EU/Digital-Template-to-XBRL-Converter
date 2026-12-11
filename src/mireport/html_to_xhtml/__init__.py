@@ -34,7 +34,7 @@ document, would run with the user's session.
 Everything else here repairs a specific thing a real tool emits that the
 XHTML *Strict* half of that schema rejects; none of it is precautionary.
 ``tests/integrationTests/test_real_pdf_converter.py`` proves the PDF rules, and
-the Word ones each come from mammoth's own output (``<s>``, a checkbox's
+the Word ones each come from mammoth's own output (``<s>``, ``<u>``, a checkbox's
 ``<input>``, an ``<img>`` without ``alt``). What is
 *not* repaired is refused: an element outside XHTML Strict fails the conversion
 rather than being translated on a guess — see

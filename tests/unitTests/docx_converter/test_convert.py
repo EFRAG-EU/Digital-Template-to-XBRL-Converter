@@ -63,6 +63,17 @@ def test_struck_through_text_is_xhtml_strict(timeoutSeconds):
 
 
 @pytest.mark.parametrize("timeoutSeconds", [None, 30])
+def test_underlined_text_is_kept_and_xhtml_strict(timeoutSeconds):
+    document = FilelikeAndFileName(
+        wordDocument("Binding", underline=True), "policy.docx"
+    )
+    html = convertDocxToHtml(
+        document, idPrefix="t-", timeoutSeconds=timeoutSeconds
+    ).html
+    assert html == '<p><span style="text-decoration:underline">Binding</span></p>'
+
+
+@pytest.mark.parametrize("timeoutSeconds", [None, 30])
 def test_ids_start_with_the_prefix_so_two_documents_cannot_collide(timeoutSeconds):
     document = FilelikeAndFileName(
         wordDocument("Hello", bookmark="Target"), "policy.docx"
