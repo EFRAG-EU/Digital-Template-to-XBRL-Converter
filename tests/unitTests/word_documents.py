@@ -74,7 +74,10 @@ def wordDocument(
     style = (
         f'<w:pPr><w:pStyle w:val="{paragraphStyle}"/></w:pPr>' if paragraphStyle else ""
     )
-    runStyle = "<w:rPr><w:strike/></w:rPr>" if strikethrough else ""
+    runProperties = "".join(
+        element for element, wanted in (("<w:strike/>", strikethrough),) if wanted
+    )
+    runStyle = f"<w:rPr>{runProperties}</w:rPr>" if runProperties else ""
     lineBreak = f'<w:br w:type="{breakType}"/>' if breakType else ""
     drawing = _DRAWING.format(altText=imageAltText) if image else ""
     run = f"<w:r>{runStyle}<w:t>{text}</w:t>{lineBreak}{drawing}</w:r>"

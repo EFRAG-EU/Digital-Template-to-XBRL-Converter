@@ -79,7 +79,9 @@ def addRequiredAttributes(root: etree._Element) -> None:
                 element.set(attribute, default)
 
 
-_LINE_THROUGH = "text-decoration:line-through"
+# Elements outside XHTML Strict that only decorate text, and the decoration a
+# span gives instead.
+_TEXT_DECORATIONS = {"s": "line-through", "strike": "line-through"}
 _CHECKED_BOX = "☒"
 _UNCHECKED_BOX = "☐"
 
@@ -100,11 +102,12 @@ def translateExactEquivalents(root: etree._Element) -> None:
     a disabled ``<input type="checkbox">``, which becomes the box character it
     shows.
     """
-    for localName in ("s", "strike"):
+    for localName, line in _TEXT_DECORATIONS.items():
+        decoration = f"text-decoration:{line}"
         for element in descendants(root, localName):
             element.tag = clarkName("span")
             style = element.get("style")
-            element.set("style", f"{_LINE_THROUGH};{style}" if style else _LINE_THROUGH)
+            element.set("style", f"{decoration};{style}" if style else decoration)
     for element in descendants(root, "input"):
         if element.get("type") == "checkbox":
             box = _UNCHECKED_BOX if element.get("checked") is None else _CHECKED_BOX
