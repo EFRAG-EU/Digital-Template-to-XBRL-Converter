@@ -73,6 +73,25 @@ def test_underlined_text_is_kept_and_xhtml_strict(timeoutSeconds):
     assert html == '<p><span style="text-decoration:underline">Binding</span></p>'
 
 
+@pytest.mark.parametrize(
+    ("style", "tag"),
+    [
+        ("Title", "h2"),
+        ("Heading1", "h2"),
+        ("Subtitle", "h3"),
+        ("Heading4", "h5"),
+        ("Heading6", "h6"),
+    ],
+)
+def test_word_headings_sit_below_the_reports_own(style, tag):
+    conversion = convertDocxToHtml(
+        FilelikeAndFileName(wordDocument("Scope", paragraphStyle=style), "policy.docx"),
+        idPrefix="t-",
+    )
+    assert conversion.html == f"<{tag}>Scope</{tag}>"
+    assert not any("Unrecognised" in message for message in conversion.messages)
+
+
 @pytest.mark.parametrize("timeoutSeconds", [None, 30])
 def test_ids_start_with_the_prefix_so_two_documents_cannot_collide(timeoutSeconds):
     document = FilelikeAndFileName(
