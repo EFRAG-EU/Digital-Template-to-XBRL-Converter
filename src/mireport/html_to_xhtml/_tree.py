@@ -13,6 +13,8 @@ XHTML_NAMESPACE = "http://www.w3.org/1999/xhtml"
 IX_NAMESPACE = "http://www.xbrl.org/2013/inlineXBRL"
 XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace"
 
+_DOCUMENT_NAMESPACES = frozenset({XHTML_NAMESPACE, IX_NAMESPACE})
+
 
 def clarkName(localName: str, namespace: str = XHTML_NAMESPACE) -> str:
     return f"{{{namespace}}}{localName}"
@@ -39,13 +41,49 @@ def tagText(element: etree._Element) -> str:
     return tag
 
 
-def localNameOf(element: etree._Element) -> str:
-    """@element's name without its namespace.
+def splitName(element: etree._Element) -> tuple[str, str]:
+    """@element's namespace ("" for none) and local name.
 
-    Split rather than etree.QName, which refuses to parse exactly the names
-    worth reporting — the prefixed ones the HTML parser took literally.
+    Split by hand, not with etree.QName, because a local name need not be an
+    XML name until :func:`._hygiene._rejectUnknownElements` has run (see
+    :mod:`mireport.html_to_xhtml`). QName raises ValueError on ``o:p`` before
+    that check can name it.
     """
-    return tagText(element).rpartition("}")[2]
+    namespace, brace, localName = tagText(element).rpartition("}")
+    return (namespace[1:] if brace else ""), localName
+
+
+def namespaceOf(element: etree._Element) -> str:
+    return splitName(element)[0]
+
+
+def localNameOf(element: etree._Element) -> str:
+    """@element's name without its namespace."""
+    return splitName(element)[1]
+
+
+def isIxElement(element: etree._Element) -> bool:
+    return namespaceOf(element) == IX_NAMESPACE
+
+
+def xhtmlLocalNames(root: etree._Element) -> set[str]:
+    """The local names of every element in @root in the XHTML namespace, for
+    checking against the names XHTML allows."""
+    return {
+        localName
+        for namespace, localName in map(splitName, elementsIn(root))
+        if namespace == XHTML_NAMESPACE
+    }
+
+
+def foreignNames(root: etree._Element) -> set[str]:
+    """The Clark names of every element in @root in neither the XHTML nor the
+    Inline XBRL namespace."""
+    return {
+        tagText(element)
+        for element in elementsIn(root)
+        if namespaceOf(element) not in _DOCUMENT_NAMESPACES
+    }
 
 
 def removeKeepingTail(element: etree._Element) -> None:

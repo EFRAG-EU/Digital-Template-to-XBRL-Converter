@@ -1,7 +1,7 @@
 """Assembling a whole XHTML document: the head, the body and its ``ix:header``.
 
 Everything here is about a document as a document; the rules for single
-elements are in :mod:`._hygiene` and run here too.
+elements are in :mod:`._hygiene` and run here first.
 """
 
 from __future__ import annotations
@@ -10,22 +10,16 @@ from typing import NamedTuple
 
 from lxml import etree
 
-from mireport.html_to_xhtml._exceptions import XhtmlError
-from mireport.html_to_xhtml._hygiene import (
-    addRequiredAttributes,
-    rejectUnknownElements,
-    stripInvalidAttributes,
-    stripScripting,
-    stripScripts,
-    translateExactEquivalents,
-)
+from mireport.html_to_xhtml._exceptions import raisingXhtmlError
+from mireport.html_to_xhtml._hygiene import makeElementsStrict
 from mireport.html_to_xhtml._tree import (
     IX_NAMESPACE,
+    XHTML_NAMESPACE,
     clarkName,
     descendants,
     elementsIn,
+    isIxElement,
     removeKeepingTail,
-    tagText,
 )
 
 _HIDDEN_STYLE = "display:none"
@@ -83,6 +77,18 @@ def _inlineAnchorContent(root: etree._Element) -> None:
             div.tag = clarkName("span")
 
 
+def _dropUnusableMeta(root: etree._Element) -> None:
+    """Remove <meta> elements the schema cannot accept.
+
+    ``<meta charset="utf-8">`` is HTML5-only; stripping the attribute leaves a
+    bare ``<meta/>``, and the schema requires ``content`` on every meta. Nothing
+    is lost by dropping it — the encoding is carried by the XML declaration.
+    """
+    for meta in descendants(root, "meta"):
+        if meta.get("content") is None:
+            removeKeepingTail(meta)
+
+
 def _ensureHead(root: etree._Element) -> etree._Element:
     if (head := root.find(clarkName("head"))) is None:
         head = etree.Element(clarkName("head"))
@@ -105,6 +111,19 @@ def _hoistStyles(root: etree._Element) -> None:
         removeKeepingTail(style)
         style.tail = None
         head.append(style)
+
+
+def _repairHead(root: etree._Element, title: str) -> None:
+    """Ensure a <head> exists and has at least one child the schema permits.
+
+    The schema requires one of script/style/meta/link/object/title/base. Once
+    <meta charset> has been stripped, a pdf2htmlEX head can be left empty.
+    """
+    head = _ensureHead(root)
+    if head.find(clarkName("title")) is None:
+        titleElement = etree.Element(clarkName("title"))
+        titleElement.text = title
+        head.insert(0, titleElement)
 
 
 def _wrapBodyContent(root: etree._Element, wrapperClass: str) -> None:
@@ -136,34 +155,8 @@ def _wrapBodyContent(root: etree._Element, wrapperClass: str) -> None:
     body.append(wrapper)
 
 
-def _dropUnusableMeta(root: etree._Element) -> None:
-    """Remove <meta> elements the schema cannot accept.
-
-    ``<meta charset="utf-8">`` is HTML5-only; stripping the attribute leaves a
-    bare ``<meta/>``, and the schema requires ``content`` on every meta. Nothing
-    is lost by dropping it — the encoding is carried by the XML declaration.
-    """
-    for meta in descendants(root, "meta"):
-        if meta.get("content") is None:
-            removeKeepingTail(meta)
-
-
-def _repairHead(root: etree._Element, title: str) -> None:
-    """Ensure a <head> exists and has at least one child the schema permits.
-
-    The schema requires one of script/style/meta/link/object/title/base. Once
-    <meta charset> has been stripped, a pdf2htmlEX head can be left empty.
-    """
-    head = _ensureHead(root)
-    if head.find(clarkName("title")) is None:
-        titleElement = etree.Element(clarkName("title"))
-        titleElement.text = title
-        head.insert(0, titleElement)
-
-
 def _hasIxContent(root: etree._Element) -> bool:
-    ixPrefix = f"{{{IX_NAMESPACE}}}"
-    return any(tagText(element).startswith(ixPrefix) for element in elementsIn(root))
+    return any(isIxElement(element) for element in elementsIn(root))
 
 
 def _addHiddenIxHeader(root: etree._Element) -> None:
@@ -176,6 +169,7 @@ def _addHiddenIxHeader(root: etree._Element) -> None:
     body.insert(0, hidden)
 
 
+@raisingXhtmlError
 def normaliseDocument(
     root: etree._Element, labels: DocumentLabels, *, injectIxHeader: bool = True
 ) -> etree._Element:
@@ -191,30 +185,24 @@ def normaliseDocument(
         supplied by the report it joins, not one per source PDF.
     :raises XhtmlError: if @root holds an element that can't be made valid.
     """
-    # Rewriting a foreign document into XHTML is exactly the kind of work that
-    # turns an unexpected input into a raw lxml ValueError, and a converted PDF
-    # failing must always be a warning rather than an exception reaching a
-    # request. Anything unforeseen here is still a conversion failure.
-    try:
-        stripInvalidAttributes(root)
-        _convertAnchorNames(root, labels.anchorIdPrefix)
-        _inlineAnchorContent(root)
-        _dropUnusableMeta(root)
-        stripScripts(root)
-        stripScripting(root)
-        translateExactEquivalents(root)
-        addRequiredAttributes(root)
-        _hoistStyles(root)
-        _repairHead(root, labels.title)
-        # Wrap first, then insert the header: both end up block-level children
-        # of body, which is what the schema wants.
-        _wrapBodyContent(root, labels.wrapperClass)
-        if injectIxHeader and not _hasIxContent(root):
-            _addHiddenIxHeader(root)
-        rejectUnknownElements(root)
-        etree.cleanup_namespaces(root)
-    except (ValueError, etree.LxmlError) as e:
-        raise XhtmlError(f"could not be turned into XHTML. {e}") from e
+    makeElementsStrict(root)
+    # Links
+    _convertAnchorNames(root, labels.anchorIdPrefix)
+    _inlineAnchorContent(root)
+    # Head
+    _dropUnusableMeta(root)
+    _hoistStyles(root)
+    _repairHead(root, labels.title)
+    # Body. Wrap first, then insert the header: both end up block-level
+    # children of body, which is what the schema wants.
+    _wrapBodyContent(root, labels.wrapperClass)
+    if injectIxHeader and not _hasIxContent(root):
+        _addHiddenIxHeader(root)
+    # Declared on the root, so the ix:header added above is written ix:header
+    # rather than ns0:header when the input came in as XHTML without ix.
+    etree.cleanup_namespaces(
+        root, top_nsmap={None: XHTML_NAMESPACE, "ix": IX_NAMESPACE}
+    )
     return root
 
 

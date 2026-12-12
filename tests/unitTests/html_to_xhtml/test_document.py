@@ -162,6 +162,17 @@ class TestInlineXbrlMembership:
         assert len(headers) == 1
         assert headers[0].get("id") == "theirs"
 
+    def test_header_has_the_ix_prefix_when_the_input_did_not_declare_it(
+        self,
+    ) -> None:
+        """Well-formed XHTML keeps its own root, so the prefix has to be
+        declared for the header added to it, or it is written ns0:header."""
+        source = (
+            b'<html xmlns="http://www.w3.org/1999/xhtml">'
+            b"<head><title>t</title></head><body><p>a</p></body></html>"
+        )
+        assert b"<ix:header" in _normalise(source)
+
 
 # ── XHTML schema conformance ──────────────────────────────────────────────────
 
@@ -558,6 +569,18 @@ class TestRejection:
         find out what the converters we use actually emit. A rejected annex
         still ships, unconverted, as a warning."""
         with pytest.raises(XhtmlError):
+            _normalise(source)
+
+    def test_elements_from_another_namespace_are_rejected_by_namespace(
+        self,
+    ) -> None:
+        """Their local name is XHTML, so a check by name alone would let them
+        through. The error gives the namespace, which says where it came from."""
+        source = (
+            b'<html xmlns="http://www.w3.org/1999/xhtml">'
+            b'<body><p xmlns:m="urn:x">a<m:span>b</m:span></p></body></html>'
+        )
+        with pytest.raises(XhtmlError, match=r"\{urn:x\}span"):
             _normalise(source)
 
     def test_the_rejection_names_what_was_not_recognised(self) -> None:
