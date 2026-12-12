@@ -13,7 +13,7 @@ from mireport.html_to_xhtml._tree import (
     XML_NAMESPACE,
     clarkName,
     elementsIn,
-    tagText,
+    splitName,
 )
 
 # Byte order marks of the wide encodings, in which NUL bytes are ordinary text.
@@ -116,9 +116,9 @@ def _namespaceElements(root: etree._Element) -> None:
     """Put every unnamespaced element under @root in the XHTML namespace, and
     repair the attribute names the HTML parser invented, in place."""
     for element in elementsIn(root):
-        tag = tagText(element)
-        if not tag.startswith("{"):
-            element.tag = clarkName(tag)
+        namespace, localName = splitName(element)
+        if not namespace:
+            element.tag = clarkName(localName)
         _fixPrefixedAttributes(element)
 
 

@@ -15,7 +15,7 @@ from lxml import etree
 from mireport.html_to_xhtml._exceptions import XhtmlError
 from mireport.html_to_xhtml._hygiene import makeElementsStrict
 from mireport.html_to_xhtml._parse import parseFragment
-from mireport.html_to_xhtml._tree import elementsIn, localNameOf
+from mireport.html_to_xhtml._tree import elementsIn, localNameOf, xhtmlLocalNames
 
 # Valid XHTML Strict, but only as a document's own structure or in its head,
 # so never inside a fragment that joins someone else's body.
@@ -25,12 +25,7 @@ _DOCUMENT_ELEMENTS = frozenset({"body", "head", "html", "link", "meta", "title"}
 def _rejectDocumentElements(root: etree._Element) -> None:
     """:raises XhtmlError: naming every element that belongs to a document
     rather than a fragment."""
-    found = {
-        localName
-        for element in elementsIn(root)
-        if (localName := localNameOf(element)) in _DOCUMENT_ELEMENTS
-    }
-    if found:
+    if found := xhtmlLocalNames(root) & _DOCUMENT_ELEMENTS:
         raise XhtmlError(
             "contains elements that belong to a whole document, not a part of "
             f"one: {', '.join(sorted(found))}."

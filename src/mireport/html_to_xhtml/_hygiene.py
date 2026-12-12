@@ -12,13 +12,11 @@ from lxml import etree
 
 from mireport.html_to_xhtml._exceptions import XhtmlError
 from mireport.html_to_xhtml._tree import (
-    IX_NAMESPACE,
     clarkName,
     descendants,
     elementsIn,
-    localNameOf,
     removeKeepingTail,
-    tagText,
+    xhtmlLocalNames,
 )
 
 
@@ -270,23 +268,13 @@ def _rejectUnknownElements(root: etree._Element) -> None:
     :raises XhtmlError: naming every element that is not XHTML Strict, or is
         Strict but has no place in a report.
     """
-    unknown = {
-        localName
-        for element in elementsIn(root)
-        if not tagText(element).startswith(f"{{{IX_NAMESPACE}}}")
-        and (localName := localNameOf(element)) not in _XHTML_STRICT_ELEMENTS
-    }
-    if unknown:
+    names = xhtmlLocalNames(root)
+    if unknown := names - _XHTML_STRICT_ELEMENTS:
         raise XhtmlError(
             "contains elements XHTML Strict does not define: "
             f"{', '.join(sorted(unknown))}."
         )
-    unwanted = {
-        localName
-        for element in elementsIn(root)
-        if (localName := localNameOf(element)) in _UNWANTED_ELEMENTS
-    }
-    if unwanted:
+    if unwanted := names & _UNWANTED_ELEMENTS:
         raise XhtmlError(
             f"contains elements a report has no use for: {', '.join(sorted(unwanted))}."
         )

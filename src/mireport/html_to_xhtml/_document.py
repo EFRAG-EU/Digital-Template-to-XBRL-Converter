@@ -17,8 +17,8 @@ from mireport.html_to_xhtml._tree import (
     clarkName,
     descendants,
     elementsIn,
+    isIxElement,
     removeKeepingTail,
-    tagText,
 )
 
 _HIDDEN_STYLE = "display:none"
@@ -155,8 +155,7 @@ def _wrapBodyContent(root: etree._Element, wrapperClass: str) -> None:
 
 
 def _hasIxContent(root: etree._Element) -> bool:
-    ixPrefix = f"{{{IX_NAMESPACE}}}"
-    return any(tagText(element).startswith(ixPrefix) for element in elementsIn(root))
+    return any(isIxElement(element) for element in elementsIn(root))
 
 
 def _addHiddenIxHeader(root: etree._Element) -> None:
