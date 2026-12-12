@@ -14,6 +14,7 @@ from mireport.html_to_xhtml._exceptions import raisingXhtmlError
 from mireport.html_to_xhtml._hygiene import makeElementsStrict
 from mireport.html_to_xhtml._tree import (
     IX_NAMESPACE,
+    XHTML_NAMESPACE,
     clarkName,
     descendants,
     elementsIn,
@@ -197,7 +198,11 @@ def normaliseDocument(
     _wrapBodyContent(root, labels.wrapperClass)
     if injectIxHeader and not _hasIxContent(root):
         _addHiddenIxHeader(root)
-    etree.cleanup_namespaces(root)
+    # Declared on the root, so the ix:header added above is written ix:header
+    # rather than ns0:header when the input came in as XHTML without ix.
+    etree.cleanup_namespaces(
+        root, top_nsmap={None: XHTML_NAMESPACE, "ix": IX_NAMESPACE}
+    )
     return root
 
 
