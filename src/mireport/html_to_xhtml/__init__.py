@@ -74,7 +74,10 @@ converters' known output. What the filter is for:
 * **Prefixed names.** The HTML parser has no namespaces, so ``<o:p>``,
   ``<dc:title>`` or a literal ``<ix:header>`` becomes an element in the XHTML
   namespace whose local name holds a colon, which is not an XML name.
-* **Other vocabularies** that HTML embeds, such as SVG and MathML.
+* **Other vocabularies**, such as the SVG and MathML that HTML embeds, or any
+  namespace a well-formed input declares. These are refused by namespace, not
+  by name, so a foreign element whose local name happens to be XHTML (an SVG
+  ``<title>``, say) does not pass as XHTML.
 * **HTML5 elements** that XHTML 1.0 Strict predates, such as ``<article>``,
   ``<section>``, ``<figure>`` and ``<video>``.
 * **Strict but unwanted**: forms and their controls, ``<object>`` and

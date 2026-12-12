@@ -560,6 +560,18 @@ class TestRejection:
         with pytest.raises(XhtmlError):
             _normalise(source)
 
+    def test_elements_from_another_namespace_are_rejected_by_namespace(
+        self,
+    ) -> None:
+        """Their local name is XHTML, so a check by name alone would let them
+        through. The error gives the namespace, which says where it came from."""
+        source = (
+            b'<html xmlns="http://www.w3.org/1999/xhtml">'
+            b'<body><p xmlns:m="urn:x">a<m:span>b</m:span></p></body></html>'
+        )
+        with pytest.raises(XhtmlError, match=r"\{urn:x\}span"):
+            _normalise(source)
+
     def test_the_rejection_names_what_was_not_recognised(self) -> None:
         source = b"<html><body><article>a</article><aside>b</aside></body></html>"
         with pytest.raises(XhtmlError, match="article, aside"):

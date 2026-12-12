@@ -15,6 +15,7 @@ from mireport.html_to_xhtml._tree import (
     clarkName,
     descendants,
     elementsIn,
+    foreignNames,
     removeKeepingTail,
     xhtmlLocalNames,
 )
@@ -241,13 +242,19 @@ _UNWANTED_ELEMENTS = frozenset(
 
 
 def _rejectUnknownElements(root: etree._Element) -> None:
-    """Refuse any element that is still not XHTML Strict, or that is in
+    """Refuse any element in neither the XHTML nor the Inline XBRL namespace,
+    any XHTML element that is still not Strict, and any in
     :data:`_UNWANTED_ELEMENTS`: the filter step. The package docstring says why
     these are refused rather than translated or dropped, and what they are.
 
-    :raises XhtmlError: naming every element that is not XHTML Strict, or is
-        Strict but has no place in a report.
+    :raises XhtmlError: naming every element that is from another namespace, is
+        not XHTML Strict, or is Strict but has no place in a report.
     """
+    if foreign := foreignNames(root):
+        raise XhtmlError(
+            "contains elements in neither the XHTML nor the Inline XBRL namespace: "
+            f"{', '.join(sorted(foreign))}."
+        )
     names = xhtmlLocalNames(root)
     if unknown := names - _XHTML_STRICT_ELEMENTS:
         raise XhtmlError(

@@ -13,6 +13,8 @@ XHTML_NAMESPACE = "http://www.w3.org/1999/xhtml"
 IX_NAMESPACE = "http://www.xbrl.org/2013/inlineXBRL"
 XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace"
 
+_DOCUMENT_NAMESPACES = frozenset({XHTML_NAMESPACE, IX_NAMESPACE})
+
 
 def clarkName(localName: str, namespace: str = XHTML_NAMESPACE) -> str:
     return f"{{{namespace}}}{localName}"
@@ -65,10 +67,22 @@ def isIxElement(element: etree._Element) -> bool:
 
 
 def xhtmlLocalNames(root: etree._Element) -> set[str]:
-    """The local names of every element in @root outside the Inline XBRL
-    namespace, for checking against the names XHTML allows."""
+    """The local names of every element in @root in the XHTML namespace, for
+    checking against the names XHTML allows."""
     return {
-        localNameOf(element) for element in elementsIn(root) if not isIxElement(element)
+        localName
+        for namespace, localName in map(splitName, elementsIn(root))
+        if namespace == XHTML_NAMESPACE
+    }
+
+
+def foreignNames(root: etree._Element) -> set[str]:
+    """The Clark names of every element in @root in neither the XHTML nor the
+    Inline XBRL namespace."""
+    return {
+        tagText(element)
+        for element in elementsIn(root)
+        if namespaceOf(element) not in _DOCUMENT_NAMESPACES
     }
 
 
