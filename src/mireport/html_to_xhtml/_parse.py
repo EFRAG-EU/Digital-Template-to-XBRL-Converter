@@ -1,4 +1,5 @@
-"""Getting a tree in the XHTML namespace out of whatever a tool emitted."""
+"""Getting a tree in the XHTML namespace out of whatever a tool emitted: step 1
+of the pipeline in :mod:`mireport.html_to_xhtml`."""
 
 from __future__ import annotations
 

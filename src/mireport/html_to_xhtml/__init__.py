@@ -35,18 +35,53 @@ Everything else here repairs a specific thing a real tool emits that the
 XHTML *Strict* half of that schema rejects; none of it is precautionary.
 ``tests/integrationTests/test_real_pdf_converter.py`` proves the PDF rules, and
 the Word ones each come from mammoth's own output (``<s>``, ``<u>``, a checkbox's
-``<input>``, an ``<img>`` without ``alt``). What is
-*not* repaired is refused: an element outside XHTML Strict fails the conversion
-rather than being translated on a guess — see
-:func:`._hygiene._rejectUnknownElements`.
+``<input>``, an ``<img>`` without ``alt``). What is *not* repaired is refused.
 
-A document is parsed once (:func:`parseDocument`), normalised in place
-(:func:`normaliseDocument`) and handed along as a tree; only what leaves for a
-package is serialised (:func:`documentToBytes`). The rules for single elements
-are in :mod:`._hygiene`; assembling a whole document — its head, its body and
-the ``ix:header`` — is :mod:`._document`. A fragment that joins a report, such
-as a Word text block, gets the rules but not the assembly
-(:func:`normaliseFragment`).
+There is one tree, from parse to serialise, and nothing is re-parsed:
+
+1. **Parse** (:func:`parseDocument`, :func:`parseFragment`). Try the input
+   as XHTML, and if it is not well-formed, recover it with lxml's lenient HTML
+   parser, then put every element in the XHTML namespace. From here on every
+   element has a namespace, but its local name has not been checked.
+2. **Make Strict** (:func:`._hygiene.makeElementsStrict`). *Strip* what can
+   go without a trace: script, and attributes the schema does not define.
+   *Modify* what has an exact Strict equivalent, such as ``<s>`` to a styled
+   span. *Filter*: refuse whatever is still not Strict, or is Strict but has
+   no place in a report.
+3. **Assemble**, for a whole document only (:func:`normaliseDocument`):
+   anchors, head and title, the body wrapper and the hidden ``ix:header``. A
+   fragment that joins a report, such as a Word text block, gets no assembly,
+   and it is refused if it holds a document's own elements
+   (:func:`normaliseFragment`).
+4. **Serialise**, once: :func:`documentToBytes` for a package member, or the
+   text :func:`normaliseFragment` returns.
+
+Refused means the conversion fails, naming the element. It is not translated,
+because nothing here knows whether an unknown element was block or inline, and
+a wrong guess gives a result that looks plausible but is subtly wrong. It is
+not dropped either, because dropping is silent, and failing is how we find out
+what the tools we use actually emit. The cost is bounded. For a PDF,
+:mod:`mireport.pdf_converter._batch` warns and ships the PDF unconverted,
+whereas the member would be rejected anyway, from inside a zip, as one warning
+among hundreds. For a Word text block, the conversion stops with an error
+naming the element, where otherwise the whole report would fail validation.
+
+The filter guards against what we have not seen. Nothing it refuses comes from
+the tools as we use them today: mammoth builds its HTML from the .docx model,
+so it never emits Office's ``<o:p>``, and steps 2 and 3 handle all of the PDF
+converters' known output. What the filter is for:
+
+* **Prefixed names.** The HTML parser has no namespaces, so ``<o:p>``,
+  ``<dc:title>`` or a literal ``<ix:header>`` becomes an element in the XHTML
+  namespace whose local name holds a colon, which is not an XML name.
+* **Other vocabularies** that HTML embeds, such as SVG and MathML.
+* **HTML5 elements** that XHTML 1.0 Strict predates, such as ``<article>``,
+  ``<section>``, ``<figure>`` and ``<video>``.
+* **Strict but unwanted**: forms and their controls, ``<object>`` and
+  ``<base>``.
+
+So read tags with :func:`._tree.splitName` and its wrappers, not etree.QName,
+which raises on a prefixed name before the filter can report it.
 """
 
 from __future__ import annotations

@@ -241,29 +241,9 @@ _UNWANTED_ELEMENTS = frozenset(
 
 
 def _rejectUnknownElements(root: etree._Element) -> None:
-    """Refuse to emit a document containing an element we do not recognise.
-
-    Three things land here: HTML5 elements no tool we use emits today, other
-    vocabularies the HTML parser handed over unnamespaced (an
-    inline ``<svg>``), and prefixed names it took literally — ``<o:p>`` becomes
-    an element named that *inside* the XHTML namespace, and would serialise
-    against a declaration that no longer exists.
-
-    Refused rather than translated because the mapping is a guess: nothing here
-    knows whether an unknown element was block or inline, and getting it wrong
-    produces a plausible-looking result that is subtly wrong. Refused rather than
-    dropped because dropping is silent, and the point is to learn what the tools
-    we actually use emit. The cost is bounded. For a PDF,
-    :mod:`mireport.pdf_converter._batch` reports a failed conversion as a
-    warning and ships the PDF unconverted, whereas the member would be rejected
-    anyway, from inside a zip, as one warning among hundreds. For a Word text
-    block, the conversion stops with an error naming the element, where
-    otherwise the whole report would fail validation.
-
-    The same reasoning applies to :data:`_UNWANTED_ELEMENTS`, which the schema
-    does define, so they are refused here too and named separately. The
-    exceptions are the few with an exact equivalent, which
-    :func:`_modifyElements` has already rewritten.
+    """Refuse any element that is still not XHTML Strict, or that is in
+    :data:`_UNWANTED_ELEMENTS`: the filter step. The package docstring says why
+    these are refused rather than translated or dropped, and what they are.
 
     :raises XhtmlError: naming every element that is not XHTML Strict, or is
         Strict but has no place in a report.

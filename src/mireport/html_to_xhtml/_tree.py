@@ -43,8 +43,9 @@ def splitName(element: etree._Element) -> tuple[str, str]:
     """@element's namespace ("" for none) and local name.
 
     Split by hand, not with etree.QName, because a local name need not be an
-    XML name until :func:`._hygiene._rejectUnknownElements` has run. QName
-    raises ValueError on ``o:p`` before that check can name it.
+    XML name until :func:`._hygiene._rejectUnknownElements` has run (see
+    :mod:`mireport.html_to_xhtml`). QName raises ValueError on ``o:p`` before
+    that check can name it.
     """
     namespace, brace, localName = tagText(element).rpartition("}")
     return (namespace[1:] if brace else ""), localName
